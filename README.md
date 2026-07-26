@@ -43,14 +43,34 @@
 
 ## 安装
 
+### 开发调试
+
 ```bash
-git clone <this repo> && cd cc98-vscode
 npm install
-npm run package
-npm run vsix
 ```
 
-生成的 `.vsix` 用 VSCode 的「从 VSIX 安装扩展」装上即可。开发时按 F5 启动扩展宿主。
+用 VSCode 打开本目录，按 <kbd>F5</kbd> 启动「扩展开发宿主」窗口。改完代码在宿主窗口按 <kbd>Ctrl+R</kbd> 重载。想边改边编译再开一个 `npm run watch`。
+
+### 打包成 .vsix 自用
+
+```bash
+npm run package   # typecheck + 生产构建
+npm run vsix      # 产出 cc98-quiet-reader-<version>.vsix
+```
+
+装法二选一：
+
+```bash
+code --install-extension cc98-quiet-reader-0.1.0.vsix
+```
+
+或者在 VSCode 里 <kbd>Ctrl+Shift+X</kbd> → 右上角 `...` → **从 VSIX 安装**。
+
+Cursor / VSCodium / Windsurf 同理，把 `code` 换成对应的 CLI（`cursor` / `codium`）。
+
+### 发布
+
+见下面的[发布](#发布-1)一节。
 
 ## 使用
 
@@ -97,6 +117,60 @@ npm run vsix
 | `cc98.restoreTabsOnStartup` | `false` | 默认在启动时静默关掉上次遗留的标签 |
 | `cc98.listPageSize` / `cc98.postPageSize` | `20` / `10` | 每页条数 |
 | `cc98.historyLimit` | `50` | 本地浏览历史条数，`0` 关闭 |
+
+## 发布
+
+三条路，按「越往下越省事」排列。
+
+### 1. GitHub Releases（推荐，和油猴脚本一个路子）
+
+不需要任何账号审核，改个版本号就能发：
+
+```bash
+npm version patch          # 或 minor / major，会自动打 git tag
+npm run package && npm run vsix
+gh release create v0.1.1 cc98-quiet-reader-0.1.1.vsix --notes-file CHANGELOG.md
+```
+
+用户下载 `.vsix` 后 `code --install-extension` 即可。缺点是没有自动更新。
+
+### 2. VS Code Marketplace
+
+一次性准备：
+
+1. 用 Microsoft 账号登录 <https://dev.azure.com>，建一个组织。
+2. 右上角头像 → **Personal access tokens** → New Token：
+   - Organization 选 **All accessible organizations**（必须，否则发布会 401）
+   - Scopes 选 **Custom defined** → 展开找到 **Marketplace** → 勾 **Manage**
+3. 去 <https://marketplace.visualstudio.com/manage> 用同一账号创建 publisher，ID 必须和 `package.json` 里的 `publisher` 字段一致（当前是 `amiongogo`）。
+
+然后：
+
+```bash
+npx @vscode/vsce login amiongogo    # 粘贴上面的 PAT，只需一次
+npm run package
+npx @vscode/vsce publish patch      # 自动升版本号 + 打包 + 上传
+```
+
+CI 里用 `VSCE_PAT` 环境变量代替 `login`。
+
+### 3. Open VSX
+
+Cursor、VSCodium、Gitpod 这些用的是 Open VSX 而不是微软的市场，要额外发一次：
+
+```bash
+npx ovsx create-namespace amiongogo -p <open-vsx-token>   # 只需一次
+npx ovsx publish cc98-quiet-reader-0.1.1.vsix -p <open-vsx-token>
+```
+
+Token 在 <https://open-vsx.org/user-settings/tokens> 申请（用 GitHub 账号登录）。
+
+### 发布前检查
+
+- `package.json` 里的 `repository` / `bugs` / `homepage` 现在指向 `github.com/amiongogo/cc98-vscode`，仓库名不一样的话记得改。
+- `npx @vscode/vsce ls` 可以在不打包的情况下预览进包的文件清单，确认 `src/`、`test/`、`node_modules/` 都被 `.vscodeignore` 挡住了。
+- **关于扩展名字**：`displayName` 是中性的 `Markdown Notes Reader`（扩展列表里不显眼），但 `description` 如实写明了是 CC98 阅读器。别把 description 也改成误导性的——市场对「功能描述与实际不符」是有下架风险的，而真正影响低调程度的是编辑器里看到的东西（标签页文件名、侧边栏小节标题、文档内容），那些已经足够中性了。
+- 如果只想自己用，其实不必上市场，第 1 条路完全够。
 
 ## 开发
 
