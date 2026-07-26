@@ -1,0 +1,135 @@
+# CC98 低调浏览（VSCode 扩展）
+
+把 CC98 论坛映射成 VSCode 里的只读 Markdown 文档：帖子列表是一份缩进索引，帖子正文是一篇正文连贯、元信息藏在 HTML 注释里的文档。回复走侧边栏，赞 / 踩 / 引用走 CodeLens 或快捷键。
+
+思路来自同作者的油猴脚本 [CC98 摸鱼模式](https://greasyfork.org/zh-CN/scripts/585813)（把网页伪装成 WPS 表格）。区别在于：油猴脚本是把真实页面藏起来再代理点击，扩展里没有这层 DOM 可用，所以全部改走 CC98 官方 API。
+
+## 效果
+
+帖子正文：
+
+```markdown
+# 【机械电子】未来出路和就业前景
+<!-- board=学习天地 author=拔剑起蓬莱 replies=13 views=580 last=23:02 -->
+
+<!-- #1 拔剑起蓬莱 2026-07-24 11:31 op edited=2026-07-24 11:32 -->
+家里弟弟被长春工业大学的机械电子工程专业录取了。未来有读研的打算。
+想问下这个专业毕业后可以做机器人相关的吗，未来就业方向怎么样？
+
+<!-- #2 Fizzy 2026-07-24 11:54 -->
+> **以下是引用1楼：用户拔剑起蓬莱的发言：>>查看原帖<<**
+> 家里弟弟被长春工业大学的机械电子工程专业录取了。
+
+机器人机械相关要求挺高的，而且这个盘子目前来讲并没有很大。
+
+<!-- 第 1 / 2 页 · 下一页 -->
+```
+
+列表页：
+
+```markdown
+# 学习天地
+<!-- 今日 120 · 主题 160792 -->
+
+- 【机械电子】未来出路和就业前景
+  拔剑起蓬莱 · 13 回复 · 580 浏览 · 最后 拔剑起蓬莱 23:02
+- 求 agent 入门项目推荐
+  小仙女本女 · 10 回复 · 724 浏览 · 最后 藽木 21:49
+
+<!-- 第 1 / 8040 页 · 下一页 -->
+```
+
+正文里看不到任何 URL：帖子标题、版面名、翻页、引用块里的「查看原帖」都由 `DocumentLinkProvider` 标成可点击范围，**Ctrl + 单击**（macOS 是 Cmd）跳转。
+
+## 安装
+
+```bash
+git clone <this repo> && cd cc98-vscode
+npm install
+npm run package
+npm run vsix
+```
+
+生成的 `.vsix` 用 VSCode 的「从 VSIX 安装扩展」装上即可。开发时按 F5 启动扩展宿主。
+
+## 使用
+
+命令面板搜 `CC98`：
+
+| 命令 | 说明 |
+| --- | --- |
+| `CC98: 登录` | 用户名 + 密码换取令牌。密码只用于这一次请求，本地只存 refresh token（VSCode SecretStorage） |
+| `CC98: 打开热门` / `打开版面列表` / `打开关注` / `打开精选` / `打开收藏` | 入口页 |
+| `CC98: 跳转到帖子或版面` | 输入帖子号、`b459` 或任意 CC98 链接 |
+| `CC98: 关闭全部` | 关掉所有相关标签并收起侧边栏 |
+
+侧边栏挂在**资源管理器**里（不是单独的活动栏图标），四个小节：文档目录、批注（回复框）、提醒、最近与收藏。
+
+### 快捷键
+
+沿用油猴脚本的 Alt+Shift 系。除「关闭全部」外都只在 CC98 文档聚焦时生效。
+
+| 快捷键 | 动作 |
+| --- | --- |
+| `Alt+Shift+[` / `]` | 后退 / 前进 |
+| `Alt+Shift+,` / `.` | 上一页 / 下一页 |
+| `Alt+Shift+R` | 刷新 |
+| `Alt+Shift+L` / `K` | 赞 / 踩（光标所在楼层，再按一次取消） |
+| `Alt+Shift+Q` | 引用本楼到回复框 |
+| `Alt+Shift+W` | 跳到回复框 |
+| `Alt+Shift+H` | 关闭全部 |
+
+回复框里 `Ctrl+Enter` 提交。
+
+## 配置
+
+| 配置项 | 默认值 | 说明 |
+| --- | --- | --- |
+| `cc98.apiBaseUrl` | `https://api.cc98.org` | 接口地址。走代理或 webvpn 时改这里 |
+| `cc98.openIdBaseUrl` | `https://openid.cc98.org` | 登录中心 |
+| `cc98.autoDetectEndpoints` | `true` | 启动时读 `/static/config.json` 校正上面两个地址，失败静默回退 |
+| `cc98.fileNameTemplate.topic` | `notes/note-{topicId}.md` | 标签页文件名。想要可读性改成 `notes/{title}.md` |
+| `cc98.fileNameTemplate.list` | `notes/index-{listId}.md` | 同上，列表页 |
+| `cc98.postActions` | `codelens` | 赞踩入口形式：`codelens` / `hover`（最不显眼）/ `none`（只留快捷键） |
+| `cc98.showImages` | `false` | 关闭时图片渲染成 `[图片]` |
+| `cc98.replyContentType` | `markdown` | 发送回复的正文格式，可切 `ubb` |
+| `cc98.restoreTabsOnStartup` | `false` | 默认在启动时静默关掉上次遗留的标签 |
+| `cc98.listPageSize` / `cc98.postPageSize` | `20` / `10` | 每页条数 |
+| `cc98.historyLimit` | `50` | 本地浏览历史条数，`0` 关闭 |
+
+## 开发
+
+```bash
+npm run typecheck   # tsc --noEmit
+npm test            # UBB 解析、路由编解码、文档渲染的单元测试
+npm run watch       # esbuild watch
+```
+
+用真实数据看渲染效果（只读，不点赞不回复）：
+
+```bash
+CC98_USER=... CC98_PASS=... npm run preview -- <topicId>
+```
+
+### 接口备忘
+
+以下都是对着真实服务验证过的，和网页端 bundle 里的写法略有出入：
+
+- 登录：`POST {openId}/connect/token`，password / refresh_token grant，`scope=cc98-api openid offline_access`
+- 赞踩：`PUT /post/{postId}/like`，body `1`=赞 `2`=踩 **`3`=取消**；提交与当前相同的值会被 403 拒绝。读回来的 `likeState` 里 `0`=从未表态、`3`=表过又取消，两者都算中立
+- 回复：`POST /topic/{topicId}/post`，body `{content, contentType, title:"", parentId?, isAnonymous, notifyAllReplier, clientType:1}`，`contentType` 0=UBB 1=Markdown
+- 列表接口**不返回 `boardName`**（只有关注和收藏返回），版面名要靠 `/board/all` 自建 id→名字映射
+- `tag1` / `tag2` 是数字 id 不是标签名
+- `/topic/random-recommendation` 返回 `{topic, content}` 包一层，`/topic/random-recent` 是裸的 Topic
+- 楼层 `floor` 从 **1** 开始，楼主看 `isLZ` 字段
+- 版面的 `topicCount` 是主题数、`postCount` 是楼层数，翻页要用前者
+- `/notification/reply` 和 `/at` 不带标题，作者和楼层在 `postBasicInfo` 里；`/notification/system` 的 `title` 只是分类名，正文在 `content`
+- `/post/topic/user?topicid=` 会 404（真实签名还需要 `userId`）
+
+## 致谢
+
+WPS 表格伪装的思路与部分交互设计来自 [NGA 优化摸鱼体验](https://greasyfork.org/zh-CN/scripts/393991-nga)。
+
+## License
+
+MIT

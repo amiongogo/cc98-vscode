@@ -1,0 +1,433 @@
+{
+  "name": "cc98-quiet-reader",
+  "displayName": "Markdown Notes Reader",
+  "description": "以只读 Markdown 文档的形式低调浏览 CC98 论坛。",
+  "version": "0.1.0",
+  "publisher": "amiongogo",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.86.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "cc98.logIn",
+        "title": "CC98: 登录",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.logOut",
+        "title": "CC98: 退出登录",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.openHome",
+        "title": "CC98: 打开热门",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.openBoards",
+        "title": "CC98: 打开版面列表",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.openFollowed",
+        "title": "CC98: 打开关注",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.openRecommended",
+        "title": "CC98: 打开精选",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.openFavorites",
+        "title": "CC98: 打开收藏",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.goto",
+        "title": "CC98: 跳转到帖子或版面",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.open",
+        "title": "CC98: 打开链接",
+        "category": "CC98",
+        "enablement": "false"
+      },
+      {
+        "command": "cc98.back",
+        "title": "CC98: 后退",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.forward",
+        "title": "CC98: 前进",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.refresh",
+        "title": "CC98: 刷新",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.nextPage",
+        "title": "CC98: 下一页",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.prevPage",
+        "title": "CC98: 上一页",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.like",
+        "title": "CC98: 赞",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.dislike",
+        "title": "CC98: 踩",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.quote",
+        "title": "CC98: 引用本楼",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.replyFocus",
+        "title": "CC98: 写回复",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.toggleFavorite",
+        "title": "CC98: 收藏 / 取消收藏",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.openInBrowser",
+        "title": "CC98: 在浏览器中打开",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.panic",
+        "title": "CC98: 关闭全部",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.tree.refresh",
+        "title": "刷新",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "cc98.notifications.refresh",
+        "title": "刷新",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "cc98.notifications.markAllRead",
+        "title": "全部标记为已读",
+        "icon": "$(check-all)"
+      },
+      {
+        "command": "cc98.history.refresh",
+        "title": "刷新",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "cc98.history.clear",
+        "title": "清空浏览历史",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "cc98.tree.addBoard",
+        "title": "关注版面",
+        "icon": "$(add)"
+      },
+      {
+        "command": "cc98.tree.removeBoard",
+        "title": "取消关注版面"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "cc98.back",
+        "key": "alt+shift+[",
+        "when": "resourceScheme == cc98 && editorTextFocus"
+      },
+      {
+        "command": "cc98.forward",
+        "key": "alt+shift+]",
+        "when": "resourceScheme == cc98 && editorTextFocus"
+      },
+      {
+        "command": "cc98.prevPage",
+        "key": "alt+shift+,",
+        "when": "resourceScheme == cc98 && editorTextFocus"
+      },
+      {
+        "command": "cc98.nextPage",
+        "key": "alt+shift+.",
+        "when": "resourceScheme == cc98 && editorTextFocus"
+      },
+      {
+        "command": "cc98.refresh",
+        "key": "alt+shift+r",
+        "when": "resourceScheme == cc98 && editorTextFocus"
+      },
+      {
+        "command": "cc98.like",
+        "key": "alt+shift+l",
+        "when": "resourceScheme == cc98 && editorTextFocus"
+      },
+      {
+        "command": "cc98.dislike",
+        "key": "alt+shift+k",
+        "when": "resourceScheme == cc98 && editorTextFocus"
+      },
+      {
+        "command": "cc98.quote",
+        "key": "alt+shift+q",
+        "when": "resourceScheme == cc98 && editorTextFocus"
+      },
+      {
+        "command": "cc98.replyFocus",
+        "key": "alt+shift+w",
+        "when": "resourceScheme == cc98 && editorTextFocus"
+      },
+      {
+        "command": "cc98.panic",
+        "key": "alt+shift+h"
+      }
+    ],
+    "views": {
+      "explorer": [
+        {
+          "id": "cc98.tree",
+          "name": "文档目录",
+          "when": "cc98.active"
+        },
+        {
+          "id": "cc98.reply",
+          "name": "批注",
+          "type": "webview",
+          "when": "cc98.active"
+        },
+        {
+          "id": "cc98.notifications",
+          "name": "提醒",
+          "when": "cc98.active && cc98.signedIn"
+        },
+        {
+          "id": "cc98.history",
+          "name": "最近与收藏",
+          "when": "cc98.active"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "cc98.tree.refresh",
+          "when": "view == cc98.tree",
+          "group": "navigation"
+        },
+        {
+          "command": "cc98.tree.addBoard",
+          "when": "view == cc98.tree && cc98.signedIn",
+          "group": "navigation@0"
+        },
+        {
+          "command": "cc98.notifications.refresh",
+          "when": "view == cc98.notifications",
+          "group": "navigation"
+        },
+        {
+          "command": "cc98.notifications.markAllRead",
+          "when": "view == cc98.notifications",
+          "group": "navigation@0"
+        },
+        {
+          "command": "cc98.history.refresh",
+          "when": "view == cc98.history",
+          "group": "navigation"
+        },
+        {
+          "command": "cc98.history.clear",
+          "when": "view == cc98.history",
+          "group": "navigation@0"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "cc98.tree.removeBoard",
+          "when": "view == cc98.tree && viewItem == cc98.customBoard"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "cc98.tree.refresh",
+          "when": "false"
+        },
+        {
+          "command": "cc98.tree.addBoard",
+          "when": "false"
+        },
+        {
+          "command": "cc98.tree.removeBoard",
+          "when": "false"
+        },
+        {
+          "command": "cc98.notifications.refresh",
+          "when": "false"
+        },
+        {
+          "command": "cc98.notifications.markAllRead",
+          "when": "false"
+        },
+        {
+          "command": "cc98.history.refresh",
+          "when": "false"
+        },
+        {
+          "command": "cc98.history.clear",
+          "when": "false"
+        },
+        {
+          "command": "cc98.open",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Markdown Notes Reader",
+      "properties": {
+        "cc98.apiBaseUrl": {
+          "type": "string",
+          "default": "https://api.cc98.org",
+          "markdownDescription": "CC98 开放 API 的源地址。默认直连；需要走代理或 webvpn 时改成对应前缀。"
+        },
+        "cc98.openIdBaseUrl": {
+          "type": "string",
+          "default": "https://openid.cc98.org",
+          "markdownDescription": "CC98 登录中心地址，用于换取 access token。"
+        },
+        "cc98.webBaseUrl": {
+          "type": "string",
+          "default": "https://www.cc98.org",
+          "markdownDescription": "CC98 站点地址，用于「在浏览器中打开」以及自动探测接口地址。"
+        },
+        "cc98.autoDetectEndpoints": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "启动时尝试读取 `#cc98.webBaseUrl#`/static/config.json 来校正 API 与登录中心地址。失败时静默回退到上面配置的值。"
+        },
+        "cc98.requestTimeout": {
+          "type": "number",
+          "default": 15000,
+          "minimum": 1000,
+          "description": "单次网络请求超时（毫秒）。"
+        },
+        "cc98.fileNameTemplate.topic": {
+          "type": "string",
+          "default": "notes/note-{topicId}.md",
+          "markdownDescription": "帖子页在编辑器标签上显示的文件名模板。可用占位符：`{topicId}` `{page}` `{boardId}` `{board}` `{title}` `{date}`。想要可读性就改成 `notes/{title}.md`。"
+        },
+        "cc98.fileNameTemplate.list": {
+          "type": "string",
+          "default": "notes/index-{listId}.md",
+          "markdownDescription": "列表页的文件名模板。可用占位符：`{listId}` `{page}` `{title}`。"
+        },
+        "cc98.listPageSize": {
+          "type": "number",
+          "default": 20,
+          "minimum": 5,
+          "maximum": 50,
+          "description": "列表页每页条数。"
+        },
+        "cc98.postPageSize": {
+          "type": "number",
+          "default": 10,
+          "minimum": 5,
+          "maximum": 30,
+          "description": "帖子页每页楼层数。"
+        },
+        "cc98.postActions": {
+          "type": "string",
+          "enum": [
+            "codelens",
+            "hover",
+            "none"
+          ],
+          "enumDescriptions": [
+            "在每层的元信息注释行上方显示灰色的赞/踩/引用入口",
+            "只在鼠标悬停到元信息注释上时显示，最不易察觉",
+            "完全不显示，只能用快捷键"
+          ],
+          "default": "codelens",
+          "description": "帖子页里赞 / 踩 / 引用的入口形式。"
+        },
+        "cc98.showImages": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "把帖子里的图片渲染成 Markdown 图片语法。关闭时只留一个 `[图片]` 占位，源码视图更像正常文档。"
+        },
+        "cc98.showSignature": {
+          "type": "boolean",
+          "default": false,
+          "description": "是否渲染签名档。"
+        },
+        "cc98.replyContentType": {
+          "type": "string",
+          "enum": [
+            "markdown",
+            "ubb"
+          ],
+          "default": "markdown",
+          "description": "发送回复时使用的正文格式。"
+        },
+        "cc98.notifyAllReplier": {
+          "type": "boolean",
+          "default": false,
+          "description": "回复时默认勾选「通知所有回复过的人」。"
+        },
+        "cc98.restoreTabsOnStartup": {
+          "type": "boolean",
+          "default": false,
+          "description": "关闭时保留的文档标签是否在下次启动后继续打开。默认在启动时静默关掉它们。"
+        },
+        "cc98.historyLimit": {
+          "type": "number",
+          "default": 50,
+          "minimum": 0,
+          "maximum": 500,
+          "description": "本地浏览历史保留条数。设为 0 关闭历史记录。"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
+    "preview": "node test/preview.mjs",
+    "package": "npm run typecheck && node esbuild.mjs --production",
+    "vsix": "npx --yes @vscode/vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.86.0",
+    "esbuild": "^0.20.0",
+    "typescript": "^5.4.0"
+  }
+}

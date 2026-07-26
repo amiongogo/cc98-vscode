@@ -1,0 +1,408 @@
+import * as vscode from 'vscode';
+import { ApiError, Cc98Client } from './api/client';
+import { Auth } from './api/auth';
+import { LikeAction } from './api/types';
+import { config, detectEndpoints } from './config';
+import { DocumentStore } from './documents';
+import { BrowseHistory } from './history';
+import { Route, parseWebPath, routeToWebPath } from './model/route';
+import { SCHEME, UriFactory, isCc98Uri, routeOf } from './model/uri';
+import { Navigator } from './navigation';
+import { Cc98CodeLensProvider, Cc98HoverProvider, Cc98LinkProvider, anchorAtCursor } from './providers';
+import { PostAnchor, RenderedDocument } from './render/document';
+import { Cc98HistoryProvider } from './views/historyView';
+import { Cc98NotificationProvider } from './views/notificationsView';
+import { Cc98ReplyViewProvider } from './views/replyView';
+import { Cc98TreeProvider } from './views/treeView';
+
+export async function activate(context: vscode.ExtensionContext): Promise<void> {
+  const auth = new Auth(context.secrets, context.globalState);
+  const client = new Cc98Client(auth);
+  const uris = new UriFactory(context.globalState);
+  const store = new DocumentStore(client, uris);
+  const history = new BrowseHistory(context.globalState);
+  const navigator = new Navigator(store, uris, history);
+
+  const linkProvider = new Cc98LinkProvider(store, uris);
+  const codeLensProvider = new Cc98CodeLensProvider(store);
+  const hoverProvider = new Cc98HoverProvider(store);
+
+  const tree = new Cc98TreeProvider(client, uris, () => auth.isSignedIn);
+  const notifications = new Cc98NotificationProvider(client, uris);
+  const historyView = new Cc98HistoryProvider(client, uris, history, () => auth.isSignedIn);
+  const reply = new Cc98ReplyViewProvider(client, context.globalState, async topicId => {
+    await refreshTopic(topicId);
+  });
+
+  const selector: vscode.DocumentSelector = { scheme: SCHEME };
+
+  context.subscriptions.push(
+    vscode.workspace.registerTextDocumentContentProvider(SCHEME, store),
+    vscode.languages.registerDocumentLinkProvider(selector, linkProvider),
+    vscode.languages.registerCodeLensProvider(selector, codeLensProvider),
+    vscode.languages.registerHoverProvider(selector, hoverProvider),
+    vscode.window.registerTreeDataProvider('cc98.tree', tree),
+    vscode.window.registerTreeDataProvider('cc98.notifications', notifications),
+    vscode.window.registerTreeDataProvider('cc98.history', historyView),
+    vscode.window.registerWebviewViewProvider(Cc98ReplyViewProvider.viewType, reply)
+  );
+
+  await vscode.commands.executeCommand('setContext', 'cc98.active', true);
+  await setSignedInContext();
+
+  auth.onDidChange(() => {
+    void setSignedInContext().then(() => {
+      store.invalidateAll();
+      tree.refresh();
+      notifications.refresh();
+      historyView.refresh();
+    });
+  });
+
+  // ---------- 生命周期 ----------
+
+  void detectEndpoints();
+  if (!config.restoreTabsOnStartup) {
+    await closeCc98Tabs();
+  }
+
+  context.subscriptions.push(
+    vscode.window.onDidChangeActiveTextEditor(() => syncReplyTarget()),
+    store.onDidRender(rendered => {
+      syncReplyTarget(rendered);
+      codeLensProvider.refresh();
+    }),
+    history.onDidChange(() => historyView.refresh()),
+    vscode.workspace.onDidChangeConfiguration(event => {
+      if (event.affectsConfiguration('cc98.postActions')) {
+        codeLensProvider.refresh();
+      }
+      if (event.affectsConfiguration('cc98.showImages')
+        || event.affectsConfiguration('cc98.listPageSize')
+        || event.affectsConfiguration('cc98.postPageSize')
+        || event.affectsConfiguration('cc98.showSignature')) {
+        store.invalidateAll();
+      }
+    })
+  );
+
+  // ---------- 辅助 ----------
+
+  async function setSignedInContext(): Promise<void> {
+    const signedIn = auth.isSignedIn || (await auth.hasCredentials());
+    await vscode.commands.executeCommand('setContext', 'cc98.signedIn', signedIn);
+  }
+
+  function syncReplyTarget(rendered?: RenderedDocument): void {
+    const uri = navigator.activeUri();
+    const doc = rendered && uri && uris.uriFor(rendered.route).toString() === uri.toString()
+      ? rendered
+      : uri
+        ? store.peek(uri)
+        : undefined;
+    if (doc?.route.kind === 'topic' && doc.topicId) {
+      reply.setTarget({ topicId: doc.topicId, title: doc.title });
+    } else {
+      reply.setTarget(undefined);
+    }
+  }
+
+  async function refreshTopic(topicId: number): Promise<void> {
+    const uri = navigator.activeUri();
+    const route = uri ? routeOf(uri) : undefined;
+    if (route?.kind === 'topic' && route.topicId === topicId) {
+      await navigator.refresh(uri);
+    }
+    historyView.refresh();
+  }
+
+  async function requireSignIn(): Promise<boolean> {
+    if (auth.isSignedIn || (await auth.hasCredentials())) {
+      return true;
+    }
+    const choice = await vscode.window.showInformationMessage('这个操作需要先登录 CC98。', '登录');
+    if (choice === '登录') {
+      await signIn();
+      return auth.isSignedIn;
+    }
+    return false;
+  }
+
+  async function signIn(): Promise<void> {
+    const userName = await vscode.window.showInputBox({
+      title: 'CC98 登录',
+      prompt: '用户名',
+      value: auth.userName ?? '',
+      ignoreFocusOut: true
+    });
+    if (!userName) {
+      return;
+    }
+    const password = await vscode.window.showInputBox({
+      title: 'CC98 登录',
+      prompt: '密码（只用于换取令牌，不会保存）',
+      password: true,
+      ignoreFocusOut: true
+    });
+    if (!password) {
+      return;
+    }
+    try {
+      await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Window, title: '正在登录…' },
+        () => auth.signIn(userName, password)
+      );
+      vscode.window.setStatusBarMessage(`已登录：${userName}`, 3000);
+    } catch (error) {
+      void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  /** 取出某一层的正文，用来生成引用。 */
+  function quoteFor(uri: vscode.Uri, anchor: PostAnchor): string {
+    const rendered = store.peek(uri);
+    if (!rendered) {
+      return '';
+    }
+    const lines = rendered.text.split('\n');
+    const next = rendered.posts
+      .map(item => item.line)
+      .filter(line => line > anchor.line)
+      .sort((a, b) => a - b)[0] ?? lines.length;
+    const body = lines
+      .slice(anchor.line + 1, next)
+      .map(line => line.trim())
+      .filter(line => line && !line.startsWith('<!--'))
+      .join(' ')
+      .slice(0, 200);
+    const head = `#${anchor.floor} ${anchor.userName}`;
+    if (config.replyContentType === 'ubb') {
+      return `[quote][b]${head}[/b]\n${body}[/quote]\n`;
+    }
+    return `> ${head}\n> ${body.replace(/\n/g, ' ')}\n\n`;
+  }
+
+  async function resolveAnchor(args: unknown[]): Promise<{ uri: vscode.Uri; anchor: PostAnchor } | undefined> {
+    const [rawUri, rawPostId] = args;
+    if (typeof rawUri === 'string' && typeof rawPostId === 'number') {
+      const uri = vscode.Uri.parse(rawUri);
+      const anchor = store.peek(uri)?.posts.find(item => item.postId === rawPostId);
+      if (anchor) {
+        return { uri, anchor };
+      }
+    }
+    const editor = vscode.window.activeTextEditor;
+    if (!editor || !isCc98Uri(editor.document.uri)) {
+      return undefined;
+    }
+    const anchor = anchorAtCursor(store, editor);
+    return anchor ? { uri: editor.document.uri, anchor } : undefined;
+  }
+
+  async function vote(state: 1 | 2, args: unknown[]): Promise<void> {
+    if (!(await requireSignIn())) {
+      return;
+    }
+    const found = await resolveAnchor(args);
+    if (!found) {
+      vscode.window.setStatusBarMessage('把光标放到某一层上再试', 2000);
+      return;
+    }
+    // 已经是这个态度时再点一次表示取消（服务端用 3 表示取消，重复提交同一值会 403）。
+    const action: LikeAction = found.anchor.likeState === state ? 3 : state;
+    try {
+      const next = await client.setLikeState(found.anchor.postId, action);
+      store.patchPost(found.uri, found.anchor.postId, next);
+      codeLensProvider.refresh();
+      const verb = action === 3 ? '已取消' : action === 1 ? '已赞' : '已踩';
+      vscode.window.setStatusBarMessage(`${verb} · 赞 ${next.likeCount} · 踩 ${next.dislikeCount}`, 2000);
+    } catch (error) {
+      void vscode.window.showWarningMessage(describe(error));
+    }
+  }
+
+  async function closeCc98Tabs(): Promise<void> {
+    const tabs = vscode.window.tabGroups.all
+      .flatMap(group => group.tabs)
+      .filter(tab => tab.input instanceof vscode.TabInputText && tab.input.uri.scheme === SCHEME);
+    if (tabs.length) {
+      await vscode.window.tabGroups.close(tabs, true);
+    }
+  }
+
+  // ---------- 命令 ----------
+
+  const register = (id: string, handler: (...args: any[]) => unknown) => {
+    context.subscriptions.push(vscode.commands.registerCommand(id, handler));
+  };
+
+  register('cc98.logIn', signIn);
+  register('cc98.logOut', async () => {
+    await auth.signOut();
+    await closeCc98Tabs();
+    vscode.window.setStatusBarMessage('已退出登录', 2000);
+  });
+
+  register('cc98.open', async (target: Route | string) => {
+    const route = typeof target === 'string' ? parseWebPath(target) : target;
+    if (!route) {
+      void vscode.window.showWarningMessage('无法识别的链接');
+      return;
+    }
+    await navigator.open(route);
+  });
+
+  register('cc98.openHome', () => navigator.open({ kind: 'hot', span: 'daily' }));
+  register('cc98.openBoards', () => navigator.open({ kind: 'boards' }));
+  register('cc98.openFollowed', async () => {
+    if (await requireSignIn()) {
+      await navigator.open({ kind: 'followed', page: 1 });
+    }
+  });
+  register('cc98.openRecommended', () => navigator.open({ kind: 'recommended' }));
+  register('cc98.openFavorites', async () => {
+    if (await requireSignIn()) {
+      await navigator.open({ kind: 'favorites', page: 1 });
+    }
+  });
+
+  register('cc98.goto', async () => {
+    const input = await vscode.window.showInputBox({
+      title: '跳转',
+      prompt: '帖子编号、版面编号（b459）或 CC98 链接',
+      ignoreFocusOut: true
+    });
+    if (!input) {
+      return;
+    }
+    const trimmed = input.trim();
+    const board = trimmed.match(/^b(\d+)$/i);
+    const route = board
+      ? ({ kind: 'board', boardId: Number(board[1]), page: 1 } as Route)
+      : /^\d+$/.test(trimmed)
+        ? ({ kind: 'topic', topicId: Number(trimmed), page: 1 } as Route)
+        : parseWebPath(trimmed);
+    if (!route) {
+      void vscode.window.showWarningMessage('没看懂这个地址');
+      return;
+    }
+    await navigator.open(route);
+  });
+
+  register('cc98.back', () => navigator.goBack());
+  register('cc98.forward', () => navigator.goForward());
+  register('cc98.refresh', async () => {
+    await navigator.refresh();
+    codeLensProvider.refresh();
+  });
+  register('cc98.nextPage', () => navigator.turnPage(1));
+  register('cc98.prevPage', () => navigator.turnPage(-1));
+
+  register('cc98.like', (...args: unknown[]) => vote(1, args));
+  register('cc98.dislike', (...args: unknown[]) => vote(2, args));
+  register('cc98.quote', async (...args: unknown[]) => {
+    const found = await resolveAnchor(args);
+    if (!found) {
+      vscode.window.setStatusBarMessage('把光标放到某一层上再试', 2000);
+      return;
+    }
+    await reply.insertQuote(quoteFor(found.uri, found.anchor));
+  });
+  register('cc98.replyFocus', () => reply.focus());
+
+  register('cc98.toggleFavorite', async () => {
+    if (!(await requireSignIn())) {
+      return;
+    }
+    const route = navigator.activeRoute();
+    if (route?.kind !== 'topic') {
+      vscode.window.setStatusBarMessage('先打开一个帖子', 2000);
+      return;
+    }
+    try {
+      const favorited = await client.isFavorite(route.topicId).catch(() => false);
+      if (favorited) {
+        await client.removeFavorite(route.topicId);
+        vscode.window.setStatusBarMessage('已取消收藏', 2000);
+      } else {
+        await client.addFavorite(route.topicId);
+        vscode.window.setStatusBarMessage('已收藏', 2000);
+      }
+      historyView.refresh();
+    } catch (error) {
+      void vscode.window.showWarningMessage(describe(error));
+    }
+  });
+
+  register('cc98.openInBrowser', async () => {
+    const route = navigator.activeRoute();
+    if (!route) {
+      return;
+    }
+    await vscode.env.openExternal(vscode.Uri.parse(`${config.webBaseUrl}${routeToWebPath(route)}`));
+  });
+
+  register('cc98.panic', async () => {
+    await closeCc98Tabs();
+    await vscode.commands.executeCommand('workbench.action.closeSidebar');
+  });
+
+  register('cc98.tree.refresh', () => tree.refresh());
+  register('cc98.tree.addBoard', async () => {
+    if (!(await requireSignIn())) {
+      return;
+    }
+    const input = await vscode.window.showInputBox({ title: '关注版面', prompt: '版面编号', ignoreFocusOut: true });
+    const boardId = Number((input ?? '').trim());
+    if (!Number.isFinite(boardId) || boardId <= 0) {
+      return;
+    }
+    try {
+      await client.addCustomBoard(boardId);
+      tree.refresh();
+    } catch (error) {
+      void vscode.window.showWarningMessage(describe(error));
+    }
+  });
+  register('cc98.tree.removeBoard', async (node?: { boardId?: number }) => {
+    if (!node?.boardId || !(await requireSignIn())) {
+      return;
+    }
+    try {
+      await client.removeCustomBoard(node.boardId);
+      tree.refresh();
+    } catch (error) {
+      void vscode.window.showWarningMessage(describe(error));
+    }
+  });
+
+  register('cc98.notifications.refresh', () => notifications.refresh());
+  register('cc98.notifications.markAllRead', async () => {
+    if (!(await requireSignIn())) {
+      return;
+    }
+    await Promise.all(
+      (['reply', 'at', 'system'] as const).map(kind => client.markNotificationsRead(kind).catch(() => undefined))
+    );
+    notifications.refresh();
+  });
+
+  register('cc98.history.refresh', () => historyView.refresh());
+  register('cc98.history.clear', async () => {
+    await history.clear();
+    historyView.refresh();
+  });
+
+  syncReplyTarget();
+}
+
+export function deactivate(): void {
+  // 没有需要显式释放的资源：全部挂在 context.subscriptions 上。
+}
+
+function describe(error: unknown): string {
+  if (error instanceof ApiError) {
+    return error.message;
+  }
+  return error instanceof Error ? error.message : String(error);
+}
