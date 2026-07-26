@@ -1,5 +1,11 @@
 # 更新日志
 
+## 0.1.3 — 2026-07-27
+
+- **修复：新命令报 `command not found`。** 0.1.2 在 `activate()` 最开头加了一句没加保护的 `await context.secrets.get(...)` 读 webvpn 凭据。这个 await 一旦 reject（比如系统钥匙串不可用），`activate` 直接抛出、**所有命令都不会注册**，而命令面板照样从 manifest 里读到条目 —— 于是每个命令都是「存在但找不到」。现在 `activate` 改成同步函数，命令注册全部前置，异步初始化挪进 `bootstrap()` 且逐步吞异常；`Auth` 里读 SecretStorage 的地方也都加了护栏。
+- **修复：命令面板显示成「CC98: CC98: 登录」。** 命令同时设了 `category` 和带前缀的 `title`，VSCode 会拼成 `category: title`。27 个命令的标题统一去掉了重复前缀。
+- 新增两条回归测试：命令标题不得重复 `category` 前缀；`activate` 必须是同步函数（非 async 就无法在顶层 await，其余交给 tsc 强制）。
+
 ## 0.1.2 — 2026-07-27
 
 - **修复：今日热门抓错了帖子。** 之前用的是 `/topic/random-recent`（随机最近），和网页上的「今日十大」不是一回事。十大没有独立接口（`/topic/hot-daily` 返回 400），它在首页数据 `/config/index` 的 `hotTopic` 里，固定 10 条；字段名也不同，作者是 `authorName` 而非 `userName`。顺带修掉十大没有最后回复信息却仍标着「最后」的问题。

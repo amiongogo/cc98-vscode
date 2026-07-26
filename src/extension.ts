@@ -19,10 +19,15 @@ import { Cc98TreeProvider } from './views/treeView';
 
 const WEBVPN_COOKIE_KEY = 'cc98.webvpnCookie';
 
-export async function activate(context: vscode.ExtensionContext): Promise<void> {
+/**
+ * 刻意保持同步到「命令全部注册完」为止。之前在这里 await 读 SecretStorage，
+ * 一旦它 reject，activate 直接抛出、所有命令都没注册，而命令面板照样从
+ * manifest 里读到条目 —— 表现为「命令存在但 command not found」。
+ * 异步初始化统一挪到最后的 bootstrap()，且每一步都不许把异常漏出去。
+ */
+export function activate(context: vscode.ExtensionContext): void {
   createLog(context);
   logInfo(`激活 ${context.extension.packageJSON.name} ${context.extension.packageJSON.version}`);
-  setWebvpnCookie((await context.secrets.get(WEBVPN_COOKIE_KEY)) ?? '');
 
   const auth = new Auth(context.secrets, context.globalState);
   const client = new Cc98Client(auth);
@@ -54,9 +59,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.window.registerWebviewViewProvider(Cc98ReplyViewProvider.viewType, reply)
   );
 
-  await vscode.commands.executeCommand('setContext', 'cc98.active', true);
-  await setSignedInContext();
-
   auth.onDidChange(() => {
     void setSignedInContext().then(() => {
       store.invalidateAll();
@@ -67,11 +69,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   });
 
   // ---------- 生命周期 ----------
-
-  void detectEndpoints();
-  if (!config.restoreTabsOnStartup) {
-    await closeCc98Tabs();
-  }
 
   context.subscriptions.push(
     vscode.window.onDidChangeActiveTextEditor(() => syncReplyTarget()),
@@ -101,6 +98,30 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   async function setSignedInContext(): Promise<void> {
     const signedIn = auth.isSignedIn || (await auth.hasCredentials());
     await vscode.commands.executeCommand('setContext', 'cc98.signedIn', signedIn);
+  }
+
+  /** 命令注册完之后才跑，且每一步都自己吞异常。 */
+  async function bootstrap(): Promise<void> {
+    try {
+      setWebvpnCookie((await context.secrets.get(WEBVPN_COOKIE_KEY)) ?? '');
+    } catch (error) {
+      logWarn(`读取 webvpn 凭据失败：${describe(error)}`);
+    }
+    try {
+      await vscode.commands.executeCommand('setContext', 'cc98.active', true);
+      await setSignedInContext();
+    } catch (error) {
+      logWarn(`设置上下文失败：${describe(error)}`);
+    }
+    if (!config.restoreTabsOnStartup) {
+      try {
+        await closeCc98Tabs();
+      } catch (error) {
+        logWarn(`清理遗留标签失败：${describe(error)}`);
+      }
+    }
+    void detectEndpoints();
+    logInfo('初始化完成');
   }
 
   function syncReplyTarget(rendered?: RenderedDocument): void {
@@ -506,6 +527,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   });
 
   syncReplyTarget();
+  logInfo(`已注册命令，开始异步初始化`);
+  void bootstrap();
 }
 
 export function deactivate(): void {

@@ -45,8 +45,17 @@ export class Auth {
     return this.memento.get<string>(USER_NAME_KEY);
   }
 
+  /** SecretStorage 在某些环境（钥匙串不可用）会直接 reject，不能让它冒泡出去。 */
+  private async readRefreshToken(): Promise<string | undefined> {
+    try {
+      return await this.secrets.get(REFRESH_TOKEN_KEY);
+    } catch {
+      return undefined;
+    }
+  }
+
   async hasCredentials(): Promise<boolean> {
-    return Boolean(await this.secrets.get(REFRESH_TOKEN_KEY));
+    return Boolean(await this.readRefreshToken());
   }
 
   /** 是否已经拿到过可用 token —— 视图的 when 子句用它。 */
@@ -97,7 +106,7 @@ export class Auth {
   }
 
   private async doRefresh(): Promise<string | undefined> {
-    const refreshToken = await this.secrets.get(REFRESH_TOKEN_KEY);
+    const refreshToken = await this.readRefreshToken();
     if (!refreshToken) {
       return undefined;
     }

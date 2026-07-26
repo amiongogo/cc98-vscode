@@ -24,6 +24,22 @@ test('实现的命令都已声明', () => {
   assert.deepEqual(missing, [], `extension.ts 注册了但 package.json 没声明：${missing.join(', ')}`);
 });
 
+test('命令标题不重复 category 前缀', () => {
+  // 命令面板显示的是 "<category>: <title>"，标题里再写一遍就成了 "CC98: CC98: 登录"。
+  const doubled = manifest.contributes.commands
+    .filter(item => item.category && item.title.startsWith(`${item.category}:`))
+    .map(item => `${item.category}: ${item.title}`);
+  assert.deepEqual(doubled, [], `标题重复了 category：${doubled.join(' / ')}`);
+});
+
+test('activate 是同步的', () => {
+  // activate 只要是 async，就可能在注册命令前 await；那一步一旦失败，
+  // 所有命令都不会注册，而命令面板仍从 manifest 显示它们 —— 表现为
+  // command not found。保持同步，剩下的由 tsc 强制（同步函数不能 await）。
+  assert.match(source, /export function activate\(/, 'activate 必须是同步函数，异步初始化放进 bootstrap()');
+  assert.doesNotMatch(source, /export async function activate\(/);
+});
+
 test('没有命令被 enablement 全局禁用', () => {
   // enablement 会连带禁掉 TreeItem.command，想从命令面板隐藏应该用
   // menus.commandPalette 的 when: false。
