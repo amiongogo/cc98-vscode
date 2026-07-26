@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { config } from '../config';
+import { webvpnCookie } from '../webvpn';
 
 const REFRESH_TOKEN_KEY = 'cc98.refreshToken';
 const USER_NAME_KEY = 'cc98.userName';
@@ -138,12 +139,16 @@ export class Auth {
       client_secret: CLIENT_SECRET,
       ...fields
     });
+    const headers: Record<string, string> = { 'Content-Type': 'application/x-www-form-urlencoded' };
+    if (config.webvpnEnabled && webvpnCookie()) {
+      headers.Cookie = webvpnCookie();
+    }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), config.requestTimeout);
     try {
       const response = await fetch(`${config.openIdBaseUrl}/connect/token`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        headers,
         body: body.toString(),
         signal: controller.signal
       });

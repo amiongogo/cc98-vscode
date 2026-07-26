@@ -2,7 +2,7 @@
   "name": "cc98-quiet-reader",
   "displayName": "Markdown Notes Reader",
   "description": "以只读 Markdown 文档的形式低调浏览 CC98 论坛。",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "amiongogo",
   "license": "MIT",
   "repository": {
@@ -161,6 +161,26 @@
         "category": "CC98"
       },
       {
+        "command": "cc98.testConnection",
+        "title": "CC98: 连接自检",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.toggleImages",
+        "title": "CC98: 切换图片显示",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.showPreview",
+        "title": "CC98: 在侧边打开预览",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.setWebvpnCookie",
+        "title": "CC98: 设置 webvpn 凭据",
+        "category": "CC98"
+      },
+      {
         "command": "cc98.tree.addBoard",
         "title": "关注版面",
         "icon": "$(add)"
@@ -219,6 +239,16 @@
       {
         "command": "cc98.replyFocus",
         "key": "alt+shift+w",
+        "when": "resourceScheme == cc98 && editorTextFocus"
+      },
+      {
+        "command": "cc98.toggleImages",
+        "key": "alt+shift+i",
+        "when": "resourceScheme == cc98 && editorTextFocus"
+      },
+      {
+        "command": "cc98.showPreview",
+        "key": "alt+shift+v",
         "when": "resourceScheme == cc98 && editorTextFocus"
       },
       {
@@ -333,6 +363,16 @@
           "type": "string",
           "default": "https://www.cc98.org",
           "markdownDescription": "CC98 站点地址，用于「在浏览器中打开」以及自动探测接口地址。"
+        },
+        "cc98.webvpn.enabled": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "通过 ZJU webvpn 访问。开启后 API、登录中心、站点地址以及帖子里的图片地址都会自动改写成 webvpn 形式——各子域的路径前缀是按 webvpn 的加密规则算出来的，不需要手填。\n\n还需要执行一次命令 **CC98: 设置 webvpn 凭据**，把浏览器里 webvpn 的 Cookie 粘进来（存 SecretStorage，不写进设置文件）。"
+        },
+        "cc98.webvpn.baseUrl": {
+          "type": "string",
+          "default": "https://webvpn.zju.edu.cn",
+          "description": "webvpn 站点地址。"
         },
         "cc98.autoDetectEndpoints": {
           "type": "boolean",

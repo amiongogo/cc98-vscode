@@ -91,6 +91,18 @@ section(`版面 ${boardId}`, renderTopicList({
   showBoard: false
 }).text);
 
+// ---- 今日十大（首页数据，不是独立接口）----
+const indexData = await get('/config/index');
+const daily = fillBoards((indexData.hotTopic || []).map(item => toTopic(item)));
+section(`今日热门话题（${daily.length} 条）`, renderTopicList({
+  route: { kind: 'hot', span: 'daily' },
+  title: '今日热门话题',
+  topics: daily,
+  page: 1,
+  hasNext: false,
+  showBoard: true
+}).text);
+
 // ---- 热榜 ----
 const hot = fillBoards(unwrap(await get('/topic/hot-weekly'))).slice(0, 8);
 section('本周热门话题（截断到 8 条）', renderTopicList({

@@ -7,7 +7,10 @@ const {
   MAX_PAGE_SIZE,
   clampPageSize,
   decodeRoute,
+  encodeHost,
   encodeRoute,
+  toWebvpnOrigin,
+  toWebvpnUrl,
   parseCc98Link,
   parseWebPath,
   renderTopic,
@@ -78,6 +81,48 @@ test('分页：size 必须夹在 CC98 的 20 以内', () => {
   assert.equal(clampPageSize(-5, 10), 10);
   assert.equal(clampPageSize(Number.NaN, 10), 10);
   assert.equal(clampPageSize('15', 10), 15, '设置里存成字符串也要能用');
+});
+
+test('webvpn：主机名加密和真实 URL 对得上', () => {
+  // 基准取自实际可用的 webvpn 地址：
+  // https://webvpn.zju.edu.cn/https/77726476706e69737468656265737421e7e056d22433310830079bab/topic/6583815/2
+  const known = '77726476706e69737468656265737421e7e056d22433310830079bab';
+  assert.equal(encodeHost('www.cc98.org'), known);
+  assert.equal(known.slice(0, 32), Buffer.from('wrdvpnisthebest!').toString('hex'), '前 32 位就是 iv 本身');
+
+  const base = 'https://webvpn.zju.edu.cn';
+  assert.equal(toWebvpnOrigin('https://www.cc98.org', base), `${base}/https/${known}`);
+  assert.equal(
+    toWebvpnUrl('https://www.cc98.org/topic/6583815/2#1', base),
+    `${base}/https/${known}/topic/6583815/2#1`
+  );
+
+  // 各子域前缀必须不同，否则说明加密没起作用。
+  const hosts = ['www.cc98.org', 'api.cc98.org', 'openid.cc98.org', 'file.cc98.org'];
+  const encoded = hosts.map(encodeHost);
+  assert.equal(new Set(encoded).size, hosts.length, '不同主机名不能算出同一个前缀');
+  for (const value of encoded) {
+    assert.match(value, /^[0-9a-f]+$/);
+  }
+});
+
+test('webvpn：已经是 webvpn 的地址不再二次包装，非 http 协议原样返回', () => {
+  const base = 'https://webvpn.zju.edu.cn';
+  const wrapped = toWebvpnUrl('https://file.cc98.org/a.webp', base);
+  assert.equal(toWebvpnUrl(wrapped, base), wrapped);
+  assert.equal(toWebvpnUrl('data:image/png;base64,AAA', base), 'data:image/png;base64,AAA');
+  assert.equal(toWebvpnUrl('不是网址', base), '不是网址');
+});
+
+test('图片：开图模式下地址会经过改写钩子', () => {
+  const input = '[img]https://file.cc98.org/v4-upload/d/2026/0727/zgkjgdat.webp[/img]';
+  assert.equal(ubb(input), '[图片]');
+  assert.equal(ubb(input, true), '![](https://file.cc98.org/v4-upload/d/2026/0727/zgkjgdat.webp)');
+  const viaWebvpn = ubbToMarkdown(input, {
+    showImages: true,
+    rewriteUrl: url => toWebvpnUrl(url, 'https://webvpn.zju.edu.cn')
+  });
+  assert.match(viaWebvpn, /^!\[\]\(https:\/\/webvpn\.zju\.edu\.cn\/https\/[0-9a-f]+\/v4-upload\/d\/2026\/0727\/zgkjgdat\.webp\)$/);
 });
 
 test('路由：编解码往返', () => {

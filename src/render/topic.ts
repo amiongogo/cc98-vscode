@@ -20,7 +20,10 @@ export interface TopicRenderInput {
 export function renderTopic(input: TopicRenderInput): RenderedDocument {
   const { route, topic, posts, page, totalPages } = input;
   const builder = new DocBuilder();
-  const ubbOptions = { showImages: config.showImages };
+  const ubbOptions = {
+    showImages: config.showImages,
+    rewriteUrl: (url: string) => config.rewriteResourceUrl(url)
+  };
 
   builder.push(`# ${sanitizeHeading(topic.title)}`);
   builder.push(...headerComment(topic));

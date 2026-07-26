@@ -140,9 +140,12 @@ function topicMeta(topic: Topic, showBoard: boolean): string {
   if (topic.hitCount) {
     parts.push(`${formatCount(topic.hitCount)} 浏览`);
   }
-  const last = formatCompact(topic.lastPostTime || topic.time);
-  if (last) {
+  // 十大这类接口不返回最后回复信息，那就老实显示发帖时间，别硬安一个「最后」。
+  if (topic.lastPostTime) {
+    const last = formatCompact(topic.lastPostTime);
     parts.push(topic.lastPostUser ? `最后 ${topic.lastPostUser} ${last}` : `最后 ${last}`);
+  } else if (topic.time) {
+    parts.push(formatCompact(topic.time));
   }
   return parts.join(' · ');
 }

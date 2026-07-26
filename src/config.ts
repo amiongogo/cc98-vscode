@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { isWebvpnUrl, toWebvpnOrigin, toWebvpnUrl } from './webvpn';
 
 export type PostActionStyle = 'codelens' | 'hover' | 'none';
 export type ReplyContentType = 'markdown' | 'ubb';
@@ -45,23 +46,45 @@ export function setDetectedEndpoints(api?: string, openId?: string): void {
   }
 }
 
+/**
+ * 开了 webvpn 就把 origin 包一层。包装放在 getter 里而不是写回设置，
+ * 这样 autoDetectEndpoints 探测到的原始 origin 也能自动跟着走。
+ */
+function viaWebvpn(origin: string): string {
+  if (!config.webvpnEnabled) {
+    return origin;
+  }
+  const base = config.webvpnBaseUrl;
+  return isWebvpnUrl(origin, base) ? origin : toWebvpnOrigin(origin, base);
+}
+
 export const config = {
   get apiBaseUrl(): string {
     const explicit = trimSlash(cfg().get<string>('apiBaseUrl', ''), '');
     if (explicit && explicit !== 'https://api.cc98.org') {
-      return explicit;
+      return viaWebvpn(explicit);
     }
-    return detectedApiBaseUrl || explicit || 'https://api.cc98.org';
+    return viaWebvpn(detectedApiBaseUrl || explicit || 'https://api.cc98.org');
   },
   get openIdBaseUrl(): string {
     const explicit = trimSlash(cfg().get<string>('openIdBaseUrl', ''), '');
     if (explicit && explicit !== 'https://openid.cc98.org') {
-      return explicit;
+      return viaWebvpn(explicit);
     }
-    return detectedOpenIdBaseUrl || explicit || 'https://openid.cc98.org';
+    return viaWebvpn(detectedOpenIdBaseUrl || explicit || 'https://openid.cc98.org');
   },
   get webBaseUrl(): string {
-    return trimSlash(cfg().get<string>('webBaseUrl', ''), 'https://www.cc98.org');
+    return viaWebvpn(trimSlash(cfg().get<string>('webBaseUrl', ''), 'https://www.cc98.org'));
+  },
+  get webvpnEnabled(): boolean {
+    return cfg().get<boolean>('webvpn.enabled', false);
+  },
+  get webvpnBaseUrl(): string {
+    return trimSlash(cfg().get<string>('webvpn.baseUrl', ''), 'https://webvpn.zju.edu.cn');
+  },
+  /** 帖子里的图片等站内资源地址，在 webvpn 下也要改写才能加载。 */
+  rewriteResourceUrl(url: string): string {
+    return config.webvpnEnabled ? toWebvpnUrl(url, config.webvpnBaseUrl) : url;
   },
   get autoDetectEndpoints(): boolean {
     return cfg().get<boolean>('autoDetectEndpoints', true);

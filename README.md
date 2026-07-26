@@ -78,6 +78,10 @@ Cursor / VSCodium / Windsurf 同理，把 `code` 换成对应的 CLI（`cursor` 
 | `CC98: 打开热门` / `打开版面列表` / `打开关注` / `打开精选` / `打开收藏` | 入口页 |
 | `CC98: 跳转到帖子或版面` | 输入帖子号、`b459` 或任意 CC98 链接 |
 | `CC98: 关闭全部` | 关掉所有相关标签并收起侧边栏 |
+| `CC98: 切换图片显示` | 见下面的[图片](#图片) |
+| `CC98: 在侧边打开预览` | 开内置 Markdown 预览，图片只在这里看得到 |
+| `CC98: 设置 webvpn 凭据` | 见下面的 [webvpn](#webvpn) |
+| `CC98: 连接自检` | 依次打通登录中心、版面、十大、热榜，结果写进日志 |
 | `CC98: 显示日志` | 打开输出面板，里面有每次请求的方法、路径、状态码。出问题先看这里 |
 
 侧边栏挂在**资源管理器**里（不是单独的活动栏图标），四个小节：文档目录、批注（回复框）、提醒、收藏。不记录本地浏览历史。
@@ -99,11 +103,38 @@ Cursor / VSCodium / Windsurf 同理，把 `code` 换成对应的 CLI（`cursor` 
 
 回复框里 `Ctrl+Enter` 提交。
 
+## 图片
+
+`Alt+Shift+I` 切换有图 / 无图，`Alt+Shift+V` 在侧边开预览。
+
+只读的 Markdown **源码视图不渲染图片**，所以有图模式要配合预览看。这也意味着无图模式（默认）是天然低调的：图片位置只留一个 `[图片]` 占位。
+
+值得说明的是，网页端图片是随滚动懒加载的，扩展这边不受影响——走的是 API，帖子正文里图片就是现成的绝对地址（`https://file.cc98.org/v4-upload/...`），一次全拿到，不需要模拟滚动。
+
+## webvpn
+
+把 `cc98.webvpn.enabled` 打开，API、登录中心、站点地址、以及帖子里的图片地址都会自动改写成 webvpn 形式。
+
+前缀是算出来的，不用手填。webvpn 把目标主机名用 AES-128-CFB 加密后放进路径，key 和 iv 都是字面量 `wrdvpnisthebest!`，URL 里那段固定的 `77726476706e69737468656265737421` 正是 iv 的 hex：
+
+```
+https://webvpn.zju.edu.cn/https/<hex(iv)><hex(enc(主机名))>/topic/6583815/2
+                                77726476706e69737468656265737421e7e056d22433310830079bab   ← www.cc98.org
+```
+
+这一点很关键：`api.cc98.org`、`openid.cc98.org`、`file.cc98.org` 各自的前缀都不一样，手工配置根本配不过来。单元测试用你给的那个真实 URL 做基准，校验 `www.cc98.org` 能算出同样的值。
+
+还需要执行一次 **`CC98: 设置 webvpn 凭据`**，把浏览器里 webvpn.zju.edu.cn 的 Cookie 整行粘进来——扩展没法替你走统一身份认证。凭据存在 SecretStorage，不会写进 `settings.json`。
+
+> ⚠️ 我没有 ZJU webvpn 账号，**这条链路只验证到了地址改写这一层**（加密算法对着真实 URL 校验过），Cookie 转发和 webvpn 是否放行 `api.cc98.org` 这两点没能实测。如果不通，执行 `CC98: 连接自检`，日志里会写清楚是哪一步、什么状态码。
+
 ## 配置
 
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
-| `cc98.apiBaseUrl` | `https://api.cc98.org` | 接口地址。走代理或 webvpn 时改这里 |
+| `cc98.webvpn.enabled` | `false` | 通过 ZJU webvpn 访问，地址前缀自动计算 |
+| `cc98.webvpn.baseUrl` | `https://webvpn.zju.edu.cn` | webvpn 站点地址 |
+| `cc98.apiBaseUrl` | `https://api.cc98.org` | 接口地址。走别的代理时改这里 |
 | `cc98.openIdBaseUrl` | `https://openid.cc98.org` | 登录中心 |
 | `cc98.autoDetectEndpoints` | `true` | 启动时读 `/static/config.json` 校正上面两个地址，失败静默回退 |
 | `cc98.fileNameTemplate.topic` | `notes/note-{topicId}.md` | 标签页文件名。想要可读性改成 `notes/{title}.md` |
@@ -201,6 +232,9 @@ CC98_USER=... CC98_PASS=... npm run preview -- <topicId>
 - `/notification/reply` 和 `/at` 不带标题，作者和楼层在 `postBasicInfo` 里；`/notification/system` 的 `title` 只是分类名，正文在 `content`
 - `/post/topic/user?topicid=` 会 404（真实签名还需要 `userId`）
 - **所有分页接口的 `size` 上限都是 20**，超了返回 `400 invalid_from_or_size`；`from` 可以很大（深翻页正常）。`/topic/random-recent` 只认 `size`，多传一个 `from` 也会被拒
+- **今日十大没有独立接口**，`/topic/hot-daily` 返回 400。它在首页数据 `/config/index` 的 `hotTopic` 字段里，固定 10 条，而且字段名和别处不同：作者是 `authorName` / `authorUserId`，时间是 `createTime`，没有 `lastPostTime`
+- `/topic/random-recommendation` 的元素是 `{topic, content}`，`/topic/random-recent` 是裸 Topic —— 同一个「随机」家族两种形状
+- 帖子正文里的图片是绝对地址（`https://file.cc98.org/v4-upload/...`），不存在懒加载占位，取一次就全有了
 
 ## 致谢
 

@@ -9,6 +9,11 @@
 export interface UbbOptions {
   /** false 时图片渲染成 `[图片]` 占位，源码视图更干净。 */
   showImages: boolean;
+  /**
+   * 改写站内资源地址。webvpn 模式下图片也得走代理，否则预览里全是裂图。
+   * 不传就原样输出。
+   */
+  rewriteUrl?: (url: string) => string;
 }
 
 interface TextNode {
@@ -56,10 +61,14 @@ export function ubbToMarkdown(input: string, options: UbbOptions): string {
 /** Markdown 正文（contentType=1）只做图片处理，其余原样保留。 */
 export function markdownContent(input: string, options: UbbOptions): string {
   const text = normalizeNewlines(input);
-  if (options.showImages) {
+  if (!options.showImages) {
+    return tidy(text.replace(/!\[[^\]]*\]\([^)]*\)/g, '[图片]'));
+  }
+  const rewriteUrl = options.rewriteUrl;
+  if (!rewriteUrl) {
     return tidy(text);
   }
-  return tidy(text.replace(/!\[[^\]]*\]\([^)]*\)/g, '[图片]'));
+  return tidy(text.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_match, alt: string, url: string) => `![${alt}](${rewriteUrl(url)})`));
 }
 
 function normalizeNewlines(value: string): string {
@@ -205,12 +214,12 @@ function renderNode(node: Node, ctx: RenderContext): string {
       if (!src) {
         return '';
       }
-      return ctx.options.showImages ? `![](${encodeHref(src)})` : '[图片]';
+      return ctx.options.showImages ? `![](${encodeHref(rewrite(src, ctx))})` : '[图片]';
     }
     case 'upload':
     case 'attachment': {
       const src = (plain() || node.arg).trim();
-      return src ? `[附件](${encodeHref(src)})` : '[附件]';
+      return src ? `[附件](${encodeHref(rewrite(src, ctx))})` : '[附件]';
     }
     case 'quote':
     case 'quotex': {
@@ -267,6 +276,10 @@ function blockquote(value: string): string {
     .split('\n')
     .map(line => (line ? `> ${line}` : '>'))
     .join('\n');
+}
+
+function rewrite(url: string, ctx: RenderContext): string {
+  return ctx.options.rewriteUrl ? ctx.options.rewriteUrl(url) : url;
 }
 
 function encodeHref(href: string): string {

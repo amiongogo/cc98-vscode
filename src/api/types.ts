@@ -170,8 +170,9 @@ export function toTopic(raw: RawRecord): Topic {
     title: str(pick(raw, 'title'), '(无标题)'),
     boardId: int(pick(raw, 'boardId')),
     boardName: str(pick(raw, 'boardName')),
-    userId: int(pick(raw, 'userId')),
-    userName: str(pick(raw, 'userName'), '匿名'),
+    userId: int(pick(raw, 'userId', 'authorUserId')),
+    // 首页十大用的是 authorName / authorUserId，和其它列表接口不一样。
+    userName: str(pick(raw, 'userName', 'authorName'), '匿名'),
     replyCount: int(pick(raw, 'replyCount')),
     hitCount: int(pick(raw, 'hitCount', 'viewCount')),
     time: str(pick(raw, 'time', 'createTime')),

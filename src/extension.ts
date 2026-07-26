@@ -4,7 +4,8 @@ import { Auth } from './api/auth';
 import { LikeAction } from './api/types';
 import { config, detectEndpoints } from './config';
 import { DocumentStore } from './documents';
-import { createLog, logInfo, showLog } from './log';
+import { createLog, logInfo, logWarn, showLog } from './log';
+import { setWebvpnCookie, webvpnCookie } from './webvpn';
 import { Route, parseWebPath, routeToWebPath } from './model/route';
 import { SCHEME, UriFactory, isCc98Uri, routeOf } from './model/uri';
 import { Navigator } from './navigation';
@@ -16,9 +17,12 @@ import { Cc98NotificationProvider } from './views/notificationsView';
 import { Cc98ReplyViewProvider } from './views/replyView';
 import { Cc98TreeProvider } from './views/treeView';
 
+const WEBVPN_COOKIE_KEY = 'cc98.webvpnCookie';
+
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   createLog(context);
   logInfo(`激活 ${context.extension.packageJSON.name} ${context.extension.packageJSON.version}`);
+  setWebvpnCookie((await context.secrets.get(WEBVPN_COOKIE_KEY)) ?? '');
 
   const auth = new Auth(context.secrets, context.globalState);
   const client = new Cc98Client(auth);
@@ -82,8 +86,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       if (event.affectsConfiguration('cc98.showImages')
         || event.affectsConfiguration('cc98.listPageSize')
         || event.affectsConfiguration('cc98.postPageSize')
-        || event.affectsConfiguration('cc98.showSignature')) {
+        || event.affectsConfiguration('cc98.showSignature')
+        || event.affectsConfiguration('cc98.webvpn')) {
         store.invalidateAll();
+        tree.refresh();
+        notifications.refresh();
+        favoritesView.refresh();
       }
     })
   );
@@ -420,6 +428,82 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   register('cc98.favorites.refresh', () => favoritesView.refresh());
   register('cc98.showLog', () => showLog());
+
+  register('cc98.toggleImages', async () => {
+    const next = !config.showImages;
+    await vscode.workspace.getConfiguration('cc98').update('showImages', next, vscode.ConfigurationTarget.Global);
+    store.invalidateAll();
+    await navigator.refresh();
+    vscode.window.setStatusBarMessage(next ? '已开启图片（在预览里才看得到）' : '已关闭图片', 2500);
+  });
+
+  register('cc98.showPreview', async () => {
+    // 源码视图不渲染图片，要看图只能开内置 Markdown 预览。
+    if (!isCc98Uri(vscode.window.activeTextEditor?.document.uri)) {
+      vscode.window.setStatusBarMessage('先打开一个文档', 2000);
+      return;
+    }
+    if (!config.showImages) {
+      const choice = await vscode.window.showInformationMessage('当前是无图模式，预览里不会有图片。', '开启图片并预览', '仅预览');
+      if (choice === '开启图片并预览') {
+        await vscode.commands.executeCommand('cc98.toggleImages');
+      } else if (!choice) {
+        return;
+      }
+    }
+    await vscode.commands.executeCommand('markdown.showPreviewToSide');
+  });
+
+  register('cc98.setWebvpnCookie', async () => {
+    const value = await vscode.window.showInputBox({
+      title: 'webvpn 凭据',
+      prompt: '从浏览器里复制 webvpn.zju.edu.cn 的 Cookie 整行粘进来（留空则清除）',
+      password: true,
+      ignoreFocusOut: true
+    });
+    if (value === undefined) {
+      return;
+    }
+    const trimmed = value.trim();
+    if (trimmed) {
+      await context.secrets.store(WEBVPN_COOKIE_KEY, trimmed);
+    } else {
+      await context.secrets.delete(WEBVPN_COOKIE_KEY);
+    }
+    setWebvpnCookie(trimmed);
+    store.invalidateAll();
+    vscode.window.setStatusBarMessage(trimmed ? '已保存 webvpn 凭据' : '已清除 webvpn 凭据', 2500);
+  });
+
+  register('cc98.testConnection', async () => {
+    showLog();
+    logInfo('---- 连接自检 ----');
+    logInfo(`webvpn ${config.webvpnEnabled ? `开启（凭据${webvpnCookie() ? '已设置' : '未设置'}）` : '关闭'}`);
+    logInfo(`openId  ${config.openIdBaseUrl}`);
+    logInfo(`api     ${config.apiBaseUrl}`);
+    const checks: Array<[string, () => Promise<unknown>]> = [
+      ['版面列表 /board/all', () => client.getBoardCategories()],
+      ['今日十大 /config/index', () => client.getHotTopics('daily')],
+      ['本周热门 /topic/hot-weekly', () => client.getHotTopics('weekly')],
+      ['我 /me', () => client.getMe()]
+    ];
+    const failures: string[] = [];
+    for (const [name, run] of checks) {
+      try {
+        const value = await run();
+        logInfo(`OK   ${name}${Array.isArray(value) ? ` (${value.length} 条)` : ''}`);
+      } catch (error) {
+        logWarn(`FAIL ${name}  ${describe(error)}`);
+        failures.push(name);
+      }
+    }
+    logInfo(`---- 自检结束：失败 ${failures.length} / ${checks.length} ----`);
+    if (failures.length) {
+      void vscode.window.showWarningMessage(`自检失败 ${failures.length} 项，详情见输出面板。`);
+    } else {
+      vscode.window.setStatusBarMessage('自检全部通过', 3000);
+    }
+  });
 
   syncReplyTarget();
 }

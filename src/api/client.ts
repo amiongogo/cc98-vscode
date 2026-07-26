@@ -1,5 +1,6 @@
 import { MAX_PAGE_SIZE, clampPageSize, config } from '../config';
 import { logInfo, logWarn } from '../log';
+import { webvpnCookie } from '../webvpn';
 import { Auth } from './auth';
 import {
   Board,
@@ -83,6 +84,9 @@ export class Cc98Client {
 
   private async request(path: string, options: RequestOptions = {}): Promise<Response> {
     const headers: Record<string, string> = { Accept: 'application/json' };
+    if (config.webvpnEnabled && webvpnCookie()) {
+      headers.Cookie = webvpnCookie();
+    }
     if (!options.anonymous) {
       const authorization = await this.auth.getAuthorization();
       if (authorization) {
@@ -241,10 +245,13 @@ export class Cc98Client {
   // ---------- 列表 ----------
 
   async getHotTopics(span: 'daily' | 'weekly' | 'monthly' | 'history'): Promise<Topic[]> {
-    // 首页的「今日热门」走的是随机近期接口，其余三个是 hot-* 榜单。
-    // random-recent 只认 size 且上限 20，多给一个 from 都会被拒。
-    const path = span === 'daily' ? `/topic/random-recent?size=${MAX_PAGE_SIZE}` : `/topic/hot-${span}`;
-    return this.fillBoardNames(asTopicList(await this.json(path)));
+    // 「今日十大」在网页上只存在于首页，没有独立页面，也没有 /topic/hot-daily
+    // （那个接口返回 400）。它在首页数据里，固定 10 条。
+    if (span === 'daily') {
+      const index = (await this.json('/config/index')) as RawRecord | undefined;
+      return this.fillBoardNames(asTopicList(index?.hotTopic));
+    }
+    return this.fillBoardNames(asTopicList(await this.json(`/topic/hot-${span}`)));
   }
 
   async getFollowedTopics(from: number, size: number): Promise<Page<Topic>> {
