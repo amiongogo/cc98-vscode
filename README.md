@@ -71,6 +71,7 @@ npm run vsix
 
 | 快捷键 | 动作 |
 | --- | --- |
+| `Alt+Shift+Enter` | 打开光标处的链接（Ctrl+点击的兜底） |
 | `Alt+Shift+[` / `]` | 后退 / 前进 |
 | `Alt+Shift+,` / `.` | 上一页 / 下一页 |
 | `Alt+Shift+R` | 刷新 |

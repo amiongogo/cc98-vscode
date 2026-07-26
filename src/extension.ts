@@ -289,6 +289,25 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     await navigator.open(route);
   });
 
+  // Ctrl+点击链接是主路径；这条命令是不依赖编辑器链接行为的兜底。
+  register('cc98.openAtCursor', async () => {
+    const editor = vscode.window.activeTextEditor;
+    if (!editor || !isCc98Uri(editor.document.uri)) {
+      return;
+    }
+    const rendered = store.peek(editor.document.uri);
+    const position = editor.selection.active;
+    const onLine = (rendered?.links ?? []).filter(link => link.line === position.line);
+    const target = onLine.find(link => position.character >= link.start && position.character <= link.end)
+      ?? onLine.find(link => link.start >= position.character)
+      ?? onLine[0];
+    if (!target) {
+      vscode.window.setStatusBarMessage('这一行没有链接', 1500);
+      return;
+    }
+    await navigator.open(target.route);
+  });
+
   register('cc98.back', () => navigator.goBack());
   register('cc98.forward', () => navigator.goForward());
   register('cc98.refresh', async () => {

@@ -64,6 +64,11 @@
         "enablement": "false"
       },
       {
+        "command": "cc98.openAtCursor",
+        "title": "CC98: 打开光标处的链接",
+        "category": "CC98"
+      },
+      {
         "command": "cc98.back",
         "title": "CC98: 后退",
         "category": "CC98"
@@ -159,6 +164,11 @@
       }
     ],
     "keybindings": [
+      {
+        "command": "cc98.openAtCursor",
+        "key": "alt+shift+enter",
+        "when": "resourceScheme == cc98 && editorTextFocus"
+      },
       {
         "command": "cc98.back",
         "key": "alt+shift+[",
