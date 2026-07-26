@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { DocumentStore } from './documents';
-import { BrowseHistory } from './history';
+import { logInfo } from './log';
 import { Route, routePage, supportsPaging, withPage } from './model/route';
 import { RouteHints, UriFactory, isCc98Uri, routeOf } from './model/uri';
 
@@ -13,11 +13,7 @@ export class Navigator {
   private readonly forwardStack: vscode.Uri[] = [];
   private navigating = false;
 
-  constructor(
-    private readonly store: DocumentStore,
-    private readonly uris: UriFactory,
-    private readonly history: BrowseHistory
-  ) {}
+  constructor(private readonly store: DocumentStore, private readonly uris: UriFactory) {}
 
   /** 当前激活的 cc98 文档；没有就返回 undefined。 */
   activeUri(): vscode.Uri | undefined {
@@ -105,7 +101,8 @@ export class Navigator {
   }
 
   private async show(uri: vscode.Uri): Promise<void> {
-    const rendered = await this.store.load(uri);
+    logInfo(`open ${uri.query} -> ${uri.path}`);
+    await this.store.load(uri);
     const document = await vscode.workspace.openTextDocument(uri);
     if (document.languageId !== 'markdown') {
       await vscode.languages.setTextDocumentLanguage(document, 'markdown');
@@ -115,6 +112,5 @@ export class Navigator {
       preserveFocus: false,
       viewColumn: vscode.ViewColumn.Active
     });
-    await this.history.record(rendered.route, rendered.title);
   }
 }

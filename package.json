@@ -2,7 +2,7 @@
   "name": "cc98-quiet-reader",
   "displayName": "Markdown Notes Reader",
   "description": "以只读 Markdown 文档的形式低调浏览 CC98 论坛。",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "amiongogo",
   "license": "MIT",
   "repository": {
@@ -68,8 +68,7 @@
       {
         "command": "cc98.open",
         "title": "CC98: 打开链接",
-        "category": "CC98",
-        "enablement": "false"
+        "category": "CC98"
       },
       {
         "command": "cc98.openAtCursor",
@@ -152,14 +151,14 @@
         "icon": "$(check-all)"
       },
       {
-        "command": "cc98.history.refresh",
+        "command": "cc98.favorites.refresh",
         "title": "刷新",
         "icon": "$(refresh)"
       },
       {
-        "command": "cc98.history.clear",
-        "title": "清空浏览历史",
-        "icon": "$(clear-all)"
+        "command": "cc98.showLog",
+        "title": "CC98: 显示日志",
+        "category": "CC98"
       },
       {
         "command": "cc98.tree.addBoard",
@@ -246,9 +245,9 @@
           "when": "cc98.active && cc98.signedIn"
         },
         {
-          "id": "cc98.history",
-          "name": "最近与收藏",
-          "when": "cc98.active"
+          "id": "cc98.favorites",
+          "name": "收藏",
+          "when": "cc98.active && cc98.signedIn"
         }
       ]
     },
@@ -275,14 +274,9 @@
           "group": "navigation@0"
         },
         {
-          "command": "cc98.history.refresh",
-          "when": "view == cc98.history",
+          "command": "cc98.favorites.refresh",
+          "when": "view == cc98.favorites",
           "group": "navigation"
-        },
-        {
-          "command": "cc98.history.clear",
-          "when": "view == cc98.history",
-          "group": "navigation@0"
         }
       ],
       "view/item/context": [
@@ -313,11 +307,7 @@
           "when": "false"
         },
         {
-          "command": "cc98.history.refresh",
-          "when": "false"
-        },
-        {
-          "command": "cc98.history.clear",
+          "command": "cc98.favorites.refresh",
           "when": "false"
         },
         {
@@ -422,13 +412,6 @@
           "type": "boolean",
           "default": false,
           "description": "关闭时保留的文档标签是否在下次启动后继续打开。默认在启动时静默关掉它们。"
-        },
-        "cc98.historyLimit": {
-          "type": "number",
-          "default": 50,
-          "minimum": 0,
-          "maximum": 500,
-          "description": "本地浏览历史保留条数。设为 0 关闭历史记录。"
         }
       }
     }

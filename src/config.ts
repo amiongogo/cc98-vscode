@@ -99,9 +99,6 @@ export const config = {
   get restoreTabsOnStartup(): boolean {
     return cfg().get<boolean>('restoreTabsOnStartup', false);
   },
-  get historyLimit(): number {
-    return cfg().get<number>('historyLimit', 50);
-  }
 };
 
 /**

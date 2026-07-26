@@ -78,8 +78,9 @@ Cursor / VSCodium / Windsurf 同理，把 `code` 换成对应的 CLI（`cursor` 
 | `CC98: 打开热门` / `打开版面列表` / `打开关注` / `打开精选` / `打开收藏` | 入口页 |
 | `CC98: 跳转到帖子或版面` | 输入帖子号、`b459` 或任意 CC98 链接 |
 | `CC98: 关闭全部` | 关掉所有相关标签并收起侧边栏 |
+| `CC98: 显示日志` | 打开输出面板，里面有每次请求的方法、路径、状态码。出问题先看这里 |
 
-侧边栏挂在**资源管理器**里（不是单独的活动栏图标），四个小节：文档目录、批注（回复框）、提醒、最近与收藏。
+侧边栏挂在**资源管理器**里（不是单独的活动栏图标），四个小节：文档目录、批注（回复框）、提醒、收藏。不记录本地浏览历史。
 
 ### 快捷键
 
@@ -112,7 +113,6 @@ Cursor / VSCodium / Windsurf 同理，把 `code` 换成对应的 CLI（`cursor` 
 | `cc98.replyContentType` | `markdown` | 发送回复的正文格式，可切 `ubb` |
 | `cc98.restoreTabsOnStartup` | `false` | 默认在启动时静默关掉上次遗留的标签 |
 | `cc98.listPageSize` / `cc98.postPageSize` | `20` / `10` | 每页条数，上限 20（CC98 接口硬限制） |
-| `cc98.historyLimit` | `50` | 本地浏览历史条数，`0` 关闭 |
 
 ## 发布
 
@@ -172,9 +172,13 @@ Token 在 <https://open-vsx.org/user-settings/tokens> 申请（用 GitHub 账号
 
 ```bash
 npm run typecheck   # tsc --noEmit
-npm test            # UBB 解析、路由编解码、文档渲染的单元测试
+npm test            # 渲染逻辑 + package.json 一致性
 npm run watch       # esbuild watch
 ```
+
+`npm test` 里有一组 manifest 检查：命令声明与实现是否对得上、菜单和快捷键有没有引用不存在的命令、视图有没有提供者、有没有命令被 `enablement: "false"` 禁用。最后一条是踩过的坑 —— 那个字段会连带禁掉 `TreeItem.command`，导致整个侧边栏点不动，而 tsc 完全看不见。想从命令面板隐藏命令，用 `menus.commandPalette` 的 `when: false`。
+
+排查运行时问题：命令面板执行 **`CC98: 显示日志`**，输出面板里有每次请求的方法、路径、状态码和错误详情，以及激活时打印的扩展版本 —— 可以直接确认装上的是不是新版本。
 
 用真实数据看渲染效果（只读，不点赞不回复）：
 

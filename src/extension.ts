@@ -4,25 +4,27 @@ import { Auth } from './api/auth';
 import { LikeAction } from './api/types';
 import { config, detectEndpoints } from './config';
 import { DocumentStore } from './documents';
-import { BrowseHistory } from './history';
+import { createLog, logInfo, showLog } from './log';
 import { Route, parseWebPath, routeToWebPath } from './model/route';
 import { SCHEME, UriFactory, isCc98Uri, routeOf } from './model/uri';
 import { Navigator } from './navigation';
 import { Cc98CodeLensProvider, Cc98HoverProvider, Cc98LinkProvider, anchorAtCursor } from './providers';
 import { PostAnchor, RenderedDocument } from './render/document';
 import { totalTopicPages } from './render/topic';
-import { Cc98HistoryProvider } from './views/historyView';
+import { Cc98FavoritesProvider } from './views/favoritesView';
 import { Cc98NotificationProvider } from './views/notificationsView';
 import { Cc98ReplyViewProvider } from './views/replyView';
 import { Cc98TreeProvider } from './views/treeView';
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
+  createLog(context);
+  logInfo(`激活 ${context.extension.packageJSON.name} ${context.extension.packageJSON.version}`);
+
   const auth = new Auth(context.secrets, context.globalState);
   const client = new Cc98Client(auth);
   const uris = new UriFactory(context.globalState);
   const store = new DocumentStore(client, uris);
-  const history = new BrowseHistory(context.globalState);
-  const navigator = new Navigator(store, uris, history);
+  const navigator = new Navigator(store, uris);
 
   const linkProvider = new Cc98LinkProvider(store, uris);
   const codeLensProvider = new Cc98CodeLensProvider(store);
@@ -30,7 +32,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   const tree = new Cc98TreeProvider(client, uris, () => auth.isSignedIn);
   const notifications = new Cc98NotificationProvider(client, uris);
-  const historyView = new Cc98HistoryProvider(client, uris, history, () => auth.isSignedIn);
+  const favoritesView = new Cc98FavoritesProvider(client, uris, () => auth.isSignedIn);
   const reply = new Cc98ReplyViewProvider(client, context.globalState, async topicId => {
     await afterReply(topicId);
   });
@@ -44,7 +46,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.languages.registerHoverProvider(selector, hoverProvider),
     vscode.window.registerTreeDataProvider('cc98.tree', tree),
     vscode.window.registerTreeDataProvider('cc98.notifications', notifications),
-    vscode.window.registerTreeDataProvider('cc98.history', historyView),
+    vscode.window.registerTreeDataProvider('cc98.favorites', favoritesView),
     vscode.window.registerWebviewViewProvider(Cc98ReplyViewProvider.viewType, reply)
   );
 
@@ -56,7 +58,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       store.invalidateAll();
       tree.refresh();
       notifications.refresh();
-      historyView.refresh();
+      favoritesView.refresh();
     });
   });
 
@@ -73,7 +75,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       syncReplyTarget(rendered);
       codeLensProvider.refresh();
     }),
-    history.onDidChange(() => historyView.refresh()),
     vscode.workspace.onDidChangeConfiguration(event => {
       if (event.affectsConfiguration('cc98.postActions')) {
         codeLensProvider.refresh();
@@ -125,7 +126,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         await navigator.refresh(uri);
       }
     }
-    historyView.refresh();
   }
 
   async function requireSignIn(): Promise<boolean> {
@@ -359,7 +359,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         await client.addFavorite(route.topicId);
         vscode.window.setStatusBarMessage('已收藏', 2000);
       }
-      historyView.refresh();
+      favoritesView.refresh();
     } catch (error) {
       void vscode.window.showWarningMessage(describe(error));
     }
@@ -418,11 +418,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     notifications.refresh();
   });
 
-  register('cc98.history.refresh', () => historyView.refresh());
-  register('cc98.history.clear', async () => {
-    await history.clear();
-    historyView.refresh();
-  });
+  register('cc98.favorites.refresh', () => favoritesView.refresh());
+  register('cc98.showLog', () => showLog());
 
   syncReplyTarget();
 }

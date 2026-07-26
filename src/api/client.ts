@@ -1,4 +1,5 @@
 import { MAX_PAGE_SIZE, clampPageSize, config } from '../config';
+import { logInfo, logWarn } from '../log';
 import { Auth } from './auth';
 import {
   Board,
@@ -94,20 +95,23 @@ export class Cc98Client {
       body = typeof options.body === 'string' ? options.body : JSON.stringify(options.body);
     }
 
+    const method = options.method ?? 'GET';
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), config.requestTimeout);
     let response: Response;
     try {
       response = await fetch(`${config.apiBaseUrl}${path}`, {
-        method: options.method ?? 'GET',
+        method,
         headers,
         body,
         signal: controller.signal
       });
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
+        logWarn(`${method} ${path} -> 超时`);
         throw new ApiError('请求超时，检查网络或 cc98.apiBaseUrl 设置', 0);
       }
+      logWarn(`${method} ${path} -> ${error instanceof Error ? error.message : String(error)}`);
       throw new ApiError(`无法连接 CC98：${error instanceof Error ? error.message : String(error)}`, 0);
     } finally {
       clearTimeout(timer);
@@ -116,13 +120,16 @@ export class Cc98Client {
     if (response.status === 401 && !options.retried && !options.anonymous) {
       const refreshed = await this.auth.refresh();
       if (refreshed) {
+        logInfo(`${method} ${path} -> 401，已刷新令牌重试`);
         return this.request(path, { ...options, retried: true });
       }
     }
     if (!response.ok) {
       const detail = await response.text().catch(() => '');
+      logWarn(`${method} ${path} -> ${response.status} ${detail.slice(0, 120)}`);
       throw new ApiError(describeStatus(response.status, detail), response.status, detail);
     }
+    logInfo(`${method} ${path} -> ${response.status}`);
     return response;
   }
 
