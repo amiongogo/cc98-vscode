@@ -1,4 +1,4 @@
-import { config } from '../config';
+import { MAX_PAGE_SIZE, clampPageSize, config } from '../config';
 import { Auth } from './auth';
 import {
   Board,
@@ -235,7 +235,8 @@ export class Cc98Client {
 
   async getHotTopics(span: 'daily' | 'weekly' | 'monthly' | 'history'): Promise<Topic[]> {
     // 首页的「今日热门」走的是随机近期接口，其余三个是 hot-* 榜单。
-    const path = span === 'daily' ? '/topic/random-recent?size=30' : `/topic/hot-${span}`;
+    // random-recent 只认 size 且上限 20，多给一个 from 都会被拒。
+    const path = span === 'daily' ? `/topic/random-recent?size=${MAX_PAGE_SIZE}` : `/topic/hot-${span}`;
     return this.fillBoardNames(asTopicList(await this.json(path)));
   }
 
@@ -245,7 +246,8 @@ export class Cc98Client {
   }
 
   async getRecommendedTopics(size: number): Promise<Topic[]> {
-    return this.fillBoardNames(asTopicList(await this.json(`/topic/random-recommendation?size=${size}`)));
+    const capped = clampPageSize(size, MAX_PAGE_SIZE);
+    return this.fillBoardNames(asTopicList(await this.json(`/topic/random-recommendation?size=${capped}`)));
   }
 
   async getFavoriteTopics(from: number, size: number): Promise<Page<Topic>> {
@@ -366,6 +368,10 @@ function describeStatus(status: number, detail: string): string {
   const trimmed = detail.trim().replace(/^"|"$/g, '');
   switch (status) {
     case 400:
+      // 服务端只回一个 error code，翻译成人话，省得下次再对着它猜。
+      if (trimmed === 'invalid_from_or_size') {
+        return `分页参数超出范围（CC98 限制每页最多 ${MAX_PAGE_SIZE} 条）`;
+      }
       return trimmed ? `请求被拒绝：${trimmed}` : '请求被拒绝';
     case 401:
       return '未登录或登录已过期';

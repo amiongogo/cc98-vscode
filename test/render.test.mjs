@@ -4,6 +4,8 @@ import test from 'node:test';
 await import('./build.mjs');
 const {
   DocBuilder,
+  MAX_PAGE_SIZE,
+  clampPageSize,
   decodeRoute,
   encodeRoute,
   parseCc98Link,
@@ -64,6 +66,18 @@ test('UBB：正文里的 markdown 记号原样保留（源码视图优先）', (
   assert.equal(ubb('a*b*c'), 'a*b*c');
   assert.equal(ubb('# 不是标题'), '# 不是标题');
   assert.ok(ubb('看 <div> 标签').includes('\\<div>'), '像 HTML 的片段要中和掉');
+});
+
+test('分页：size 必须夹在 CC98 的 20 以内', () => {
+  // 超过 20 服务端直接 400 invalid_from_or_size，所以宁可少取也不能越界。
+  assert.equal(MAX_PAGE_SIZE, 20);
+  assert.equal(clampPageSize(30, 10), 20);
+  assert.equal(clampPageSize(20, 10), 20);
+  assert.equal(clampPageSize(10, 20), 10);
+  assert.equal(clampPageSize(0, 10), 10, '非法值回退到默认');
+  assert.equal(clampPageSize(-5, 10), 10);
+  assert.equal(clampPageSize(Number.NaN, 10), 10);
+  assert.equal(clampPageSize('15', 10), 15, '设置里存成字符串也要能用');
 });
 
 test('路由：编解码往返', () => {

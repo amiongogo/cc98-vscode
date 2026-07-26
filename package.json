@@ -369,15 +369,15 @@
           "type": "number",
           "default": 20,
           "minimum": 5,
-          "maximum": 50,
-          "description": "列表页每页条数。"
+          "maximum": 20,
+          "description": "列表页每页条数。CC98 接口硬性限制最大 20，超过会被服务端拒绝。"
         },
         "cc98.postPageSize": {
           "type": "number",
           "default": 10,
           "minimum": 5,
-          "maximum": 30,
-          "description": "帖子页每页楼层数。"
+          "maximum": 20,
+          "description": "帖子页每页楼层数。CC98 接口硬性限制最大 20，超过会被服务端拒绝。"
         },
         "cc98.postActions": {
           "type": "string",

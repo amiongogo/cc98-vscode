@@ -6,3 +6,4 @@ export { renderTopicList, renderBoardList, renderNotificationList } from '../src
 export { toBoard, toBoardCategory, toNotification, toPost, toTopic } from '../src/api/types';
 export { decodeRoute, encodeRoute, parseCc98Link, parseWebPath, routeKey, routeToWebPath, withPage } from '../src/model/route';
 export { DocBuilder } from '../src/render/document';
+export { MAX_PAGE_SIZE, clampPageSize } from '../src/config';

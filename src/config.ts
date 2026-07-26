@@ -5,6 +5,20 @@ export type ReplyContentType = 'markdown' | 'ubb';
 
 const SECTION = 'cc98';
 
+/**
+ * CC98 所有分页接口都把 size 卡在 20，超了直接 400 invalid_from_or_size。
+ * 在这里统一夹一次，免得某个调用点漏了、或者用户设置里留着旧的大数值。
+ */
+export const MAX_PAGE_SIZE = 20;
+
+export function clampPageSize(value: number, fallback: number): number {
+  const size = Math.floor(Number(value));
+  if (!Number.isFinite(size) || size < 1) {
+    return fallback;
+  }
+  return Math.min(size, MAX_PAGE_SIZE);
+}
+
 function cfg(): vscode.WorkspaceConfiguration {
   return vscode.workspace.getConfiguration(SECTION);
 }
@@ -62,10 +76,10 @@ export const config = {
     return cfg().get<string>('fileNameTemplate.list', 'notes/index-{listId}.md');
   },
   get listPageSize(): number {
-    return cfg().get<number>('listPageSize', 20);
+    return clampPageSize(cfg().get<number>('listPageSize', 20), 20);
   },
   get postPageSize(): number {
-    return cfg().get<number>('postPageSize', 10);
+    return clampPageSize(cfg().get<number>('postPageSize', 10), 10);
   },
   get postActions(): PostActionStyle {
     return cfg().get<PostActionStyle>('postActions', 'codelens');

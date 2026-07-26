@@ -68,10 +68,6 @@ code --install-extension cc98-quiet-reader-0.1.0.vsix
 
 Cursor / VSCodium / Windsurf 同理，把 `code` 换成对应的 CLI（`cursor` / `codium`）。
 
-### 发布
-
-见下面的[发布](#发布-1)一节。
-
 ## 使用
 
 命令面板搜 `CC98`：
@@ -115,7 +111,7 @@ Cursor / VSCodium / Windsurf 同理，把 `code` 换成对应的 CLI（`cursor` 
 | `cc98.showImages` | `false` | 关闭时图片渲染成 `[图片]` |
 | `cc98.replyContentType` | `markdown` | 发送回复的正文格式，可切 `ubb` |
 | `cc98.restoreTabsOnStartup` | `false` | 默认在启动时静默关掉上次遗留的标签 |
-| `cc98.listPageSize` / `cc98.postPageSize` | `20` / `10` | 每页条数 |
+| `cc98.listPageSize` / `cc98.postPageSize` | `20` / `10` | 每页条数，上限 20（CC98 接口硬限制） |
 | `cc98.historyLimit` | `50` | 本地浏览历史条数，`0` 关闭 |
 
 ## 发布
@@ -200,6 +196,7 @@ CC98_USER=... CC98_PASS=... npm run preview -- <topicId>
 - 版面的 `topicCount` 是主题数、`postCount` 是楼层数，翻页要用前者
 - `/notification/reply` 和 `/at` 不带标题，作者和楼层在 `postBasicInfo` 里；`/notification/system` 的 `title` 只是分类名，正文在 `content`
 - `/post/topic/user?topicid=` 会 404（真实签名还需要 `userId`）
+- **所有分页接口的 `size` 上限都是 20**，超了返回 `400 invalid_from_or_size`；`from` 可以很大（深翻页正常）。`/topic/random-recent` 只认 `size`，多传一个 `from` 也会被拒
 
 ## 致谢
 
