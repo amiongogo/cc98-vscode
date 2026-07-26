@@ -337,14 +337,15 @@ export class Cc98Client {
     return this.getLikeState(postId);
   }
 
+  /** 返回新楼层的 postId（服务端把它作为响应体原样吐回来）；解析不出来时返回 0。 */
   async reply(topicId: number, options: {
     content: string;
     contentType: number;
     isAnonymous: boolean;
     notifyAllReplier: boolean;
     parentId?: number;
-  }): Promise<void> {
-    await this.request(`/topic/${topicId}/post`, {
+  }): Promise<number> {
+    const response = await this.request(`/topic/${topicId}/post`, {
       method: 'POST',
       body: {
         content: options.content,
@@ -356,6 +357,8 @@ export class Cc98Client {
         clientType: 1
       }
     });
+    const postId = Number.parseInt((await response.text()).trim().replace(/^"|"$/g, ''), 10);
+    return Number.isFinite(postId) ? postId : 0;
   }
 }
 

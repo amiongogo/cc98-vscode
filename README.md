@@ -118,7 +118,7 @@ CC98_USER=... CC98_PASS=... npm run preview -- <topicId>
 
 - 登录：`POST {openId}/connect/token`，password / refresh_token grant，`scope=cc98-api openid offline_access`
 - 赞踩：`PUT /post/{postId}/like`，body `1`=赞 `2`=踩 **`3`=取消**；提交与当前相同的值会被 403 拒绝。读回来的 `likeState` 里 `0`=从未表态、`3`=表过又取消，两者都算中立
-- 回复：`POST /topic/{topicId}/post`，body `{content, contentType, title:"", parentId?, isAnonymous, notifyAllReplier, clientType:1}`，`contentType` 0=UBB 1=Markdown
+- 回复：`POST /topic/{topicId}/post`，body `{content, contentType, title:"", parentId?, isAnonymous, notifyAllReplier, clientType:1}`，`contentType` 0=UBB 1=Markdown；**响应体就是新楼层的 postId**
 - 列表接口**不返回 `boardName`**（只有关注和收藏返回），版面名要靠 `/board/all` 自建 id→名字映射
 - `tag1` / `tag2` 是数字 id 不是标签名
 - `/topic/random-recommendation` 返回 `{topic, content}` 包一层，`/topic/random-recent` 是裸的 Topic

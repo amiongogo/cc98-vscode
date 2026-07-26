@@ -10,6 +10,7 @@ import { SCHEME, UriFactory, isCc98Uri, routeOf } from './model/uri';
 import { Navigator } from './navigation';
 import { Cc98CodeLensProvider, Cc98HoverProvider, Cc98LinkProvider, anchorAtCursor } from './providers';
 import { PostAnchor, RenderedDocument } from './render/document';
+import { totalTopicPages } from './render/topic';
 import { Cc98HistoryProvider } from './views/historyView';
 import { Cc98NotificationProvider } from './views/notificationsView';
 import { Cc98ReplyViewProvider } from './views/replyView';
@@ -31,7 +32,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const notifications = new Cc98NotificationProvider(client, uris);
   const historyView = new Cc98HistoryProvider(client, uris, history, () => auth.isSignedIn);
   const reply = new Cc98ReplyViewProvider(client, context.globalState, async topicId => {
-    await refreshTopic(topicId);
+    await afterReply(topicId);
   });
 
   const selector: vscode.DocumentSelector = { scheme: SCHEME };
@@ -107,11 +108,22 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }
   }
 
-  async function refreshTopic(topicId: number): Promise<void> {
-    const uri = navigator.activeUri();
-    const route = uri ? routeOf(uri) : undefined;
-    if (route?.kind === 'topic' && route.topicId === topicId) {
-      await navigator.refresh(uri);
+  /**
+   * 发完回复跳到最后一页 —— 在第 1 页回复时，新楼层通常不在当前页，
+   * 只刷新当前页会让人以为没发出去。
+   */
+  async function afterReply(topicId: number): Promise<void> {
+    try {
+      const topic = await client.getTopic(topicId);
+      const route: Route = { kind: 'topic', topicId, page: totalTopicPages(topic, config.postPageSize) };
+      store.invalidate(uris.uriFor(route));
+      await navigator.open(route);
+    } catch {
+      const uri = navigator.activeUri();
+      const route = uri ? routeOf(uri) : undefined;
+      if (route?.kind === 'topic' && route.topicId === topicId) {
+        await navigator.refresh(uri);
+      }
     }
     historyView.refresh();
   }
