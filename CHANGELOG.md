@@ -1,5 +1,9 @@
 # 更新日志
 
+## 未发布
+
+- **修复：webvpn 请求时好时坏。** 除 `wengine_vpn_ticketwebvpn_zju_edu_cn` 外，WebVPN 还要求粘滞会话 Cookie `route`；以前只提示复制 ticket 字段，导致请求随机落到未登录节点。现在设置凭据时会分两步收集 ticket 和 route，启动和自检会检测遗漏；并会接收网关后续下发的 ticket / route 更新。
+
 ## 0.1.4 — 2026-07-27
 
 - **修复：打进 vsix 的一直是几个版本之前的代码。** `vsce package` 自己不做构建，而 `package.json` 里没有 `vscode:prepublish` 钩子，于是它把磁盘上现存的 `dist/extension.js` 原样打包。0.1.1 到 0.1.3 的三轮验证都是 `tsc --noEmit`（只查类型不产出）加单元测试（跑的是另一份 bundle），三道检查全绿，装进 VSCode 的却是旧产物 —— 0.1.1 之后的所有改动都没真正生效。

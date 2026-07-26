@@ -6,11 +6,17 @@ const {
   DocBuilder,
   MAX_PAGE_SIZE,
   clampPageSize,
+  createWebvpnCookie,
   decodeRoute,
   encodeHost,
   encodeRoute,
+  hasWebvpnRoute,
+  normalizeWebvpnCookie,
+  setWebvpnCookie,
   toWebvpnOrigin,
   toWebvpnUrl,
+  updateWebvpnCookies,
+  webvpnCookie,
   parseCc98Link,
   parseWebPath,
   renderTopic,
@@ -114,6 +120,25 @@ test('webvpn：已经是 webvpn 的地址不再二次包装，非 http 协议原
   assert.equal(toWebvpnUrl('不是网址', base), '不是网址');
 });
 
+test('webvpn：凭据必须同时包含 ticket 和粘滞路由 Cookie', () => {
+  const name = 'wengine_vpn_ticketwebvpn_zju_edu_cn';
+  assert.equal(normalizeWebvpnCookie('ticket-value'), `${name}=ticket-value`);
+  assert.equal(hasWebvpnRoute(normalizeWebvpnCookie('ticket-value')), false);
+  const complete = `${name}=ticket-value; route=sticky-node`;
+  assert.equal(normalizeWebvpnCookie(`Cookie: ${complete}`), complete);
+  assert.equal(hasWebvpnRoute(complete), true);
+  assert.equal(createWebvpnCookie(`${name}=ticket-value`, 'route=sticky-node'), complete);
+});
+
+test('webvpn：响应下发的 ticket 和 route 会更新内存 Cookie jar', () => {
+  setWebvpnCookie('wengine_vpn_ticketwebvpn_zju_edu_cn=old; route=old-node; unrelated=value');
+  const headers = new Headers();
+  headers.append('Set-Cookie', 'wengine_vpn_ticketwebvpn_zju_edu_cn=new; Path=/; HttpOnly');
+  headers.append('Set-Cookie', 'route=new-node; Path=/');
+  assert.equal(updateWebvpnCookies(headers), true);
+  assert.equal(webvpnCookie(), 'wengine_vpn_ticketwebvpn_zju_edu_cn=new; route=new-node; unrelated=value');
+});
+
 test('图片：开图模式下地址会经过改写钩子', () => {
   const input = '[img]https://file.cc98.org/v4-upload/d/2026/0727/zgkjgdat.webp[/img]';
   assert.equal(ubb(input), '[图片]');
@@ -131,6 +156,7 @@ test('路由：编解码往返', () => {
     { kind: 'board', boardId: 459, page: 3 },
     { kind: 'topic', topicId: 6582226, page: 2 },
     { kind: 'hot', span: 'weekly' },
+    { kind: 'newTopics', page: 3 },
     { kind: 'followed', page: 1 },
     { kind: 'recommended' },
     { kind: 'favorites', page: 4 },
@@ -145,6 +171,7 @@ test('路由：解析 CC98 网页地址', () => {
   assert.deepEqual(parseWebPath('/topic/6582226/2'), { kind: 'topic', topicId: 6582226, page: 2 });
   assert.deepEqual(parseWebPath('https://www.cc98.org/board/459'), { kind: 'board', boardId: 459, page: 1 });
   assert.deepEqual(parseWebPath('/boardList'), { kind: 'boards' });
+  assert.deepEqual(parseWebPath('/newTopics'), { kind: 'newTopics', page: 1 });
   assert.deepEqual(
     parseWebPath('/https/77726476706e69737468656265737421e7e056d22433310830079bab/topic/1/2'),
     { kind: 'topic', topicId: 1, page: 2 },
@@ -162,6 +189,7 @@ test('路由：只接管 CC98 自家的链接', () => {
 
 test('路由：翻页对不支持翻页的页面无副作用', () => {
   assert.deepEqual(withPage({ kind: 'board', boardId: 1, page: 1 }, 5), { kind: 'board', boardId: 1, page: 5 });
+  assert.deepEqual(withPage({ kind: 'newTopics', page: 1 }, 5), { kind: 'newTopics', page: 5 });
   assert.deepEqual(withPage({ kind: 'recommended' }, 5), { kind: 'recommended' });
   assert.deepEqual(withPage({ kind: 'topic', topicId: 1, page: 3 }, 0), { kind: 'topic', topicId: 1, page: 1 });
 });

@@ -2,7 +2,7 @@
   "name": "cc98-quiet-reader",
   "displayName": "Markdown Notes Reader",
   "description": "以只读 Markdown 文档的形式低调浏览 CC98 论坛。",
-  "version": "0.1.4",
+  "version": "0.1.8",
   "publisher": "amiongogo",
   "license": "MIT",
   "repository": {
@@ -38,6 +38,11 @@
       {
         "command": "cc98.openHome",
         "title": "打开热门",
+        "category": "CC98"
+      },
+      {
+        "command": "cc98.openNewTopics",
+        "title": "打开新帖",
         "category": "CC98"
       },
       {
@@ -181,6 +186,11 @@
         "category": "CC98"
       },
       {
+        "command": "cc98.toggleWebvpn",
+        "title": "切换 webvpn",
+        "category": "CC98"
+      },
+      {
         "command": "cc98.tree.addBoard",
         "title": "关注版面",
         "icon": "$(add)"
@@ -192,64 +202,12 @@
     ],
     "keybindings": [
       {
-        "command": "cc98.openAtCursor",
-        "key": "alt+shift+enter",
-        "when": "resourceScheme == cc98 && editorTextFocus"
+        "command": "cc98.openHome",
+        "key": "alt+shift+t"
       },
       {
-        "command": "cc98.back",
-        "key": "alt+shift+[",
-        "when": "resourceScheme == cc98 && editorTextFocus"
-      },
-      {
-        "command": "cc98.forward",
-        "key": "alt+shift+]",
-        "when": "resourceScheme == cc98 && editorTextFocus"
-      },
-      {
-        "command": "cc98.prevPage",
-        "key": "alt+shift+,",
-        "when": "resourceScheme == cc98 && editorTextFocus"
-      },
-      {
-        "command": "cc98.nextPage",
-        "key": "alt+shift+.",
-        "when": "resourceScheme == cc98 && editorTextFocus"
-      },
-      {
-        "command": "cc98.refresh",
-        "key": "alt+shift+r",
-        "when": "resourceScheme == cc98 && editorTextFocus"
-      },
-      {
-        "command": "cc98.like",
-        "key": "alt+shift+l",
-        "when": "resourceScheme == cc98 && editorTextFocus"
-      },
-      {
-        "command": "cc98.dislike",
-        "key": "alt+shift+k",
-        "when": "resourceScheme == cc98 && editorTextFocus"
-      },
-      {
-        "command": "cc98.quote",
-        "key": "alt+shift+q",
-        "when": "resourceScheme == cc98 && editorTextFocus"
-      },
-      {
-        "command": "cc98.replyFocus",
-        "key": "alt+shift+w",
-        "when": "resourceScheme == cc98 && editorTextFocus"
-      },
-      {
-        "command": "cc98.toggleImages",
-        "key": "alt+shift+i",
-        "when": "resourceScheme == cc98 && editorTextFocus"
-      },
-      {
-        "command": "cc98.showPreview",
-        "key": "alt+shift+v",
-        "when": "resourceScheme == cc98 && editorTextFocus"
+        "command": "cc98.openNewTopics",
+        "key": "alt+shift+n"
       },
       {
         "command": "cc98.panic",

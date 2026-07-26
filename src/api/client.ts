@@ -1,6 +1,6 @@
 import { MAX_PAGE_SIZE, clampPageSize, config } from '../config';
 import { logInfo, logWarn } from '../log';
-import { webvpnCookie } from '../webvpn';
+import { updateWebvpnCookies, webvpnCookie } from '../webvpn';
 import { Auth } from './auth';
 import {
   Board,
@@ -110,6 +110,9 @@ export class Cc98Client {
         body,
         signal: controller.signal
       });
+      if (config.webvpnEnabled && updateWebvpnCookies(response.headers)) {
+        logInfo('webvpn 会话凭据已更新');
+      }
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
         logWarn(`${method} ${path} -> 超时`);
@@ -149,7 +152,10 @@ export class Cc98Client {
     try {
       return JSON.parse(text);
     } catch {
-      throw new ApiError('接口返回的不是 JSON，可能被网关拦截了', response.status, text.slice(0, 200));
+      const message = config.webvpnEnabled && /^\s*(?:<!doctype html|<html\b)/i.test(text)
+        ? 'webvpn 返回了登录页面：凭据无效、已过期，或未粘贴 wengine_vpn_ticketwebvpn_zju_edu_cn 的值'
+        : '接口返回的不是 JSON，可能被网关拦截了';
+      throw new ApiError(message, response.status, text.slice(0, 200));
     }
   }
 
@@ -252,6 +258,12 @@ export class Cc98Client {
       return this.fillBoardNames(asTopicList(index?.hotTopic));
     }
     return this.fillBoardNames(asTopicList(await this.json(`/topic/hot-${span}`)));
+  }
+
+  async getNewTopics(from: number, size: number): Promise<Page<Topic>> {
+    const capped = clampPageSize(size, MAX_PAGE_SIZE);
+    const data = await this.json(`/topic/new?from=${from}&size=${capped}`);
+    return { items: await this.fillBoardNames(asTopicList(data)) };
   }
 
   async getFollowedTopics(from: number, size: number): Promise<Page<Topic>> {

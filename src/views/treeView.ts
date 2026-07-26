@@ -105,6 +105,7 @@ export class Cc98TreeProvider implements vscode.TreeDataProvider<TreeNode> {
 
     if (this.isSignedIn()) {
       nodes.push(
+        { kind: 'page', id: 'new-topics', label: '新帖', route: { kind: 'newTopics', page: 1 } },
         { kind: 'page', id: 'followed', label: '关注', route: { kind: 'followed', page: 1 } },
         { kind: 'page', id: 'favorites', label: '收藏', route: { kind: 'favorites', page: 1 } }
       );

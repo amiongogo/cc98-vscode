@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { config } from '../config';
-import { webvpnCookie } from '../webvpn';
+import { updateWebvpnCookies, webvpnCookie } from '../webvpn';
 
 const REFRESH_TOKEN_KEY = 'cc98.refreshToken';
 const USER_NAME_KEY = 'cc98.userName';
@@ -161,6 +161,7 @@ export class Auth {
         body: body.toString(),
         signal: controller.signal
       });
+      updateWebvpnCookies(response.headers);
       if (!response.ok) {
         throw new AuthError(describeTokenError(response.status), response.status);
       }

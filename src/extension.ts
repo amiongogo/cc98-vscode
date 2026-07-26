@@ -5,7 +5,7 @@ import { LikeAction } from './api/types';
 import { config, detectEndpoints } from './config';
 import { DocumentStore } from './documents';
 import { createLog, logInfo, logWarn, showLog } from './log';
-import { setWebvpnCookie, webvpnCookie } from './webvpn';
+import { createWebvpnCookie, hasWebvpnRoute, setWebvpnCookie, webvpnCookie } from './webvpn';
 import { Route, parseWebPath, routeToWebPath } from './model/route';
 import { SCHEME, UriFactory, isCc98Uri, routeOf } from './model/uri';
 import { Navigator } from './navigation';
@@ -104,6 +104,9 @@ export function activate(context: vscode.ExtensionContext): void {
   async function bootstrap(): Promise<void> {
     try {
       setWebvpnCookie((await context.secrets.get(WEBVPN_COOKIE_KEY)) ?? '');
+      if (webvpnCookie() && !hasWebvpnRoute()) {
+        logWarn('webvpn 凭据缺少 route：请重新设置并粘贴完整 Cookie 行，否则请求会时好时坏');
+      }
     } catch (error) {
       logWarn(`读取 webvpn 凭据失败：${describe(error)}`);
     }
@@ -294,6 +297,11 @@ export function activate(context: vscode.ExtensionContext): void {
   });
 
   register('cc98.openHome', () => navigator.open({ kind: 'hot', span: 'daily' }));
+  register('cc98.openNewTopics', async () => {
+    if (await requireSignIn()) {
+      await navigator.open({ kind: 'newTopics', page: 1 });
+    }
+  });
   register('cc98.openBoards', () => navigator.open({ kind: 'boards' }));
   register('cc98.openFollowed', async () => {
     if (await requireSignIn()) {
@@ -476,30 +484,59 @@ export function activate(context: vscode.ExtensionContext): void {
   });
 
   register('cc98.setWebvpnCookie', async () => {
-    const value = await vscode.window.showInputBox({
-      title: 'webvpn 凭据',
-      prompt: '从浏览器里复制 webvpn.zju.edu.cn 的 Cookie 整行粘进来（留空则清除）',
+    const ticket = await vscode.window.showInputBox({
+      title: 'webvpn ticket',
+      prompt: '粘贴 wengine_vpn_ticketwebvpn_zju_edu_cn 的值（留空则清除凭据）',
       password: true,
       ignoreFocusOut: true
     });
-    if (value === undefined) {
+    if (ticket === undefined) {
       return;
     }
-    const trimmed = value.trim();
-    if (trimmed) {
-      await context.secrets.store(WEBVPN_COOKIE_KEY, trimmed);
-    } else {
+    if (!ticket.trim()) {
       await context.secrets.delete(WEBVPN_COOKIE_KEY);
+      setWebvpnCookie('');
+      store.invalidateAll();
+      vscode.window.setStatusBarMessage('已清除 webvpn 凭据', 2500);
+      return;
     }
-    setWebvpnCookie(trimmed);
+    const route = await vscode.window.showInputBox({
+      title: 'webvpn route',
+      prompt: '粘贴 route 的值（与 ticket 同属 webvpn.zju.edu.cn 的 Cookie）',
+      password: true,
+      ignoreFocusOut: true
+    });
+    if (route === undefined) {
+      return;
+    }
+    const cookie = createWebvpnCookie(ticket, route);
+    if (!cookie) {
+      void vscode.window.showWarningMessage('ticket 和 route 都不能为空。');
+      return;
+    }
+    await context.secrets.store(WEBVPN_COOKIE_KEY, cookie);
+    setWebvpnCookie(cookie);
     store.invalidateAll();
-    vscode.window.setStatusBarMessage(trimmed ? '已保存 webvpn 凭据' : '已清除 webvpn 凭据', 2500);
+    vscode.window.setStatusBarMessage('已保存 webvpn 凭据', 2500);
+  });
+
+  register('cc98.toggleWebvpn', async () => {
+    const next = !config.webvpnEnabled;
+    await vscode.workspace.getConfiguration('cc98').update('webvpn.enabled', next, vscode.ConfigurationTarget.Global);
+    store.invalidateAll();
+    tree.refresh();
+    notifications.refresh();
+    favoritesView.refresh();
+    await navigator.refresh();
+    const credentialHint = next && !webvpnCookie() ? '；还需设置 webvpn 凭据' : '';
+    vscode.window.setStatusBarMessage(`已${next ? '开启' : '关闭'} webvpn${credentialHint}`, 3000);
   });
 
   register('cc98.testConnection', async () => {
     showLog();
     logInfo('---- 连接自检 ----');
-    logInfo(`webvpn ${config.webvpnEnabled ? `开启（凭据${webvpnCookie() ? '已设置' : '未设置'}）` : '关闭'}`);
+    const webvpnState = !webvpnCookie() ? '未设置' : hasWebvpnRoute() ? '已设置' : '不完整：缺少 route';
+    logInfo(`webvpn ${config.webvpnEnabled ? `开启（凭据${webvpnState}）` : '关闭'}`);
     logInfo(`openId  ${config.openIdBaseUrl}`);
     logInfo(`api     ${config.apiBaseUrl}`);
     const checks: Array<[string, () => Promise<unknown>]> = [

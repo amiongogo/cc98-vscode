@@ -1,246 +1,182 @@
-# CC98 低调浏览（VSCode 扩展）
+# CC98 低调浏览
 
-把 CC98 论坛映射成 VSCode 里的只读 Markdown 文档：帖子列表是一份缩进索引，帖子正文是一篇正文连贯、元信息藏在 HTML 注释里的文档。回复走侧边栏，赞 / 踩 / 引用走 CodeLens 或快捷键。
+> 作者：季风
 
-思路来自同作者的油猴脚本 [CC98 摸鱼模式](https://greasyfork.org/zh-CN/scripts/585813)（把网页伪装成 WPS 表格）。区别在于：油猴脚本是把真实页面藏起来再代理点击，扩展里没有这层 DOM 可用，所以全部改走 CC98 官方 API。
+我把 CC98 做成了一个 VS Code 扩展：论坛内容会以只读 Markdown 文档的形式打开，列表像一份普通索引，帖子像一篇带注释的笔记。适合想在编辑器里安静地阅读、搜索和回复，又不想一直开着论坛网页的时候使用。
 
-## 效果
+插件走 CC98 的开放 API，不是网页套壳，不需要模拟点击或加载完整论坛页面。它的灵感来自我写的油猴脚本 [CC98 摸鱼模式](https://greasyfork.org/zh-CN/scripts/585813)，但这里把内容完整放进 VS Code 的文档、链接和侧边栏工作流中。
 
-帖子正文：
+## 能做什么
 
-```markdown
-# 【机械电子】未来出路和就业前景
-<!-- board=学习天地 author=拔剑起蓬莱 replies=13 views=580 last=23:02 -->
-
-<!-- #1 拔剑起蓬莱 2026-07-24 11:31 op edited=2026-07-24 11:32 -->
-家里弟弟被长春工业大学的机械电子工程专业录取了。未来有读研的打算。
-想问下这个专业毕业后可以做机器人相关的吗，未来就业方向怎么样？
-
-<!-- #2 Fizzy 2026-07-24 11:54 -->
-> **以下是引用1楼：用户拔剑起蓬莱的发言：>>查看原帖<<**
-> 家里弟弟被长春工业大学的机械电子工程专业录取了。
-
-机器人机械相关要求挺高的，而且这个盘子目前来讲并没有很大。
-
-<!-- 第 1 / 2 页 · 下一页 -->
-```
-
-列表页：
-
-```markdown
-# 学习天地
-<!-- 今日 120 · 主题 160792 -->
-
-- 【机械电子】未来出路和就业前景
-  拔剑起蓬莱 · 13 回复 · 580 浏览 · 最后 拔剑起蓬莱 23:02
-- 求 agent 入门项目推荐
-  小仙女本女 · 10 回复 · 724 浏览 · 最后 藽木 21:49
-
-<!-- 第 1 / 8040 页 · 下一页 -->
-```
-
-正文里看不到任何 URL：帖子标题、版面名、翻页、引用块里的「查看原帖」都由 `DocumentLinkProvider` 标成可点击范围，**Ctrl + 单击**（macOS 是 Cmd）跳转。
+- 以 Markdown 文档浏览热门、新帖、版面、帖子、关注、精选和收藏。
+- 直接输入帖子号、版面号或 CC98 链接跳转。
+- 在文档中点击标题、版面、引用和翻页链接继续浏览，不显示显眼的站内 URL。
+- 登录后查看提醒、收藏帖子、关注常用版面、点赞、点踩和回复。
+- 提供独立回复框，支持引用楼层、匿名回复、通知回复者，以及 Markdown / UBB 两种正文格式。
+- 默认不显示图片；需要时可以切换图片模式，并在 VS Code 的 Markdown 预览里查看。
+- 支持 ZJU WebVPN，校验 ticket 与路由 Cookie，并在连接异常时给出可读日志。
+- 不记录本地浏览历史。登录刷新令牌和 WebVPN 凭据只存放在 VS Code SecretStorage，不会写入 `settings.json`。
 
 ## 安装
 
-### 开发调试
+### 从 VSIX 安装
+
+下载发布页中的 `.vsix` 文件后，任选一种方式安装：
 
 ```bash
+code --install-extension cc98-quiet-reader-<version>.vsix
+```
+
+或者在 VS Code 扩展视图按 <kbd>Ctrl+Shift+X</kbd>，点击右上角 `...`，选择“从 VSIX 安装”。Cursor、VSCodium 和 Windsurf 同样支持安装 VSIX，只需将 `code` 换成对应 CLI。
+
+安装完成后重载 VS Code 窗口一次。
+
+### 从源码运行
+
+```bash
+git clone https://github.com/amiongogo/cc98-vscode.git
+cd cc98-vscode
 npm install
 ```
 
-用 VSCode 打开本目录，按 <kbd>F5</kbd> 启动「扩展开发宿主」窗口。改完代码在宿主窗口按 <kbd>Ctrl+R</kbd> 重载。想边改边编译再开一个 `npm run watch`。
+用 VS Code 打开目录，按 <kbd>F5</kbd> 启动“扩展开发宿主”。开发时可另开终端运行 `npm run watch`；修改后在开发宿主中重载窗口即可。
 
-### 打包成 .vsix 自用
+## 第一次使用
 
-```bash
-npm run vsix      # 构建 + 产出 cc98-quiet-reader-<version>.vsix
+1. 打开命令面板：<kbd>Ctrl+Shift+P</kbd>。
+2. 输入并执行 `CC98: 打开热门`，可以先匿名浏览热门、版面和帖子；登录后还可打开新帖。
+3. 需要关注、收藏、提醒、回复或点赞时，执行 `CC98: 登录`，输入 CC98 用户名和密码。
+4. 常用入口也可以从资源管理器底部的“文档目录”打开。回复、提醒和收藏会显示在同一处。
+
+密码只用于向 CC98 登录中心换取令牌；扩展只保存刷新令牌。执行 `CC98: 退出登录` 可清除本地登录态。
+
+## 浏览帖子
+
+帖子和列表会在编辑器中以 `cc98:` 开头的只读 Markdown 文档打开。帖子标题、版面名、翻页、引用中的“查看原帖”都是可点击链接：按住 <kbd>Ctrl</kbd> 点击即可跳转，macOS 上使用 <kbd>Cmd</kbd>。
+
+`CC98: 跳转到帖子或版面` 支持以下输入：
+
+```text
+6583516
+b459
+https://www.cc98.org/topic/6583516/1
 ```
 
-> `vsce package` 自己**不做构建**，只会打包磁盘上现存的 `dist/extension.js`。所以 `vsix` 脚本里显式先跑构建，`package.json` 里也挂了 `vscode:prepublish`。别直接调 `npx vsce package` —— 那样很可能把上一次的产物打进去，而 `tsc --noEmit` 和单元测试都发现不了（前者不产出文件，后者跑的是另一份 bundle）。`npm test` 里有一条检查专门盯这个。
-
-装法二选一：
-
-```bash
-code --install-extension cc98-quiet-reader-0.1.0.vsix
-```
-
-或者在 VSCode 里 <kbd>Ctrl+Shift+X</kbd> → 右上角 `...` → **从 VSIX 安装**。
-
-Cursor / VSCodium / Windsurf 同理，把 `code` 换成对应的 CLI（`cursor` / `codium`）。
-
-## 使用
-
-命令面板搜 `CC98`：
-
-| 命令 | 说明 |
-| --- | --- |
-| `CC98: 登录` | 用户名 + 密码换取令牌。密码只用于这一次请求，本地只存 refresh token（VSCode SecretStorage） |
-| `CC98: 打开热门` / `打开版面列表` / `打开关注` / `打开精选` / `打开收藏` | 入口页 |
-| `CC98: 跳转到帖子或版面` | 输入帖子号、`b459` 或任意 CC98 链接 |
-| `CC98: 关闭全部` | 关掉所有相关标签并收起侧边栏 |
-| `CC98: 切换图片显示` | 见下面的[图片](#图片) |
-| `CC98: 在侧边打开预览` | 开内置 Markdown 预览，图片只在这里看得到 |
-| `CC98: 设置 webvpn 凭据` | 见下面的 [webvpn](#webvpn) |
-| `CC98: 连接自检` | 依次打通登录中心、版面、十大、热榜，结果写进日志 |
-| `CC98: 显示日志` | 打开输出面板，里面有每次请求的方法、路径、状态码。出问题先看这里 |
-
-侧边栏挂在**资源管理器**里（不是单独的活动栏图标），四个小节：文档目录、批注（回复框）、提醒、收藏。不记录本地浏览历史。
+侧边栏“文档目录”可查看版面并管理已关注的版面；登录后还能使用“提醒”和“收藏”。`CC98: 关闭全部` 会关闭全部 CC98 文档并收起相关视图。
 
 ### 快捷键
 
-沿用油猴脚本的 Alt+Shift 系。除「关闭全部」外都只在 CC98 文档聚焦时生效。
+插件只保留以下三个全局快捷键，其余操作请使用 CodeLens、侧边栏或命令面板。
 
-| 快捷键 | 动作 |
+| 快捷键 | 功能 |
 | --- | --- |
-| `Alt+Shift+Enter` | 打开光标处的链接（Ctrl+点击的兜底） |
-| `Alt+Shift+[` / `]` | 后退 / 前进 |
-| `Alt+Shift+,` / `.` | 上一页 / 下一页 |
-| `Alt+Shift+R` | 刷新 |
-| `Alt+Shift+L` / `K` | 赞 / 踩（光标所在楼层，再按一次取消） |
-| `Alt+Shift+Q` | 引用本楼到回复框 |
-| `Alt+Shift+W` | 跳到回复框 |
-| `Alt+Shift+H` | 关闭全部 |
+| <kbd>Alt+Shift+T</kbd> | 打开今日热门 |
+| <kbd>Alt+Shift+N</kbd> | 打开新帖 |
+| <kbd>Alt+Shift+H</kbd> | 关闭全部 CC98 文档 |
 
-回复框里 `Ctrl+Enter` 提交。
+## 回复、收藏与提醒
 
-## 图片
+登录后，打开任意帖子，侧边栏中的“批注”会成为该帖的回复框。可以直接输入内容，也可以通过楼层上方的“引用”操作插入引用；在回复框中按 <kbd>Ctrl+Enter</kbd> 提交。
 
-`Alt+Shift+I` 切换有图 / 无图，`Alt+Shift+V` 在侧边开预览。
+回复默认使用 Markdown，可在设置中改成 UBB。匿名回复和“通知所有回复过的人”也可在回复框中选择，或通过配置设置默认值。
 
-只读的 Markdown **源码视图不渲染图片**，所以有图模式要配合预览看。这也意味着无图模式（默认）是天然低调的：图片位置只留一个 `[图片]` 占位。
+文档的 CodeLens 操作可以点赞、点踩、引用或收藏。若希望界面更低调，可将 `cc98.postActions` 设为 `hover`，仅在悬停时显示操作；设为 `none` 则从文档中隐藏这些入口，仍可从命令面板执行。
 
-值得说明的是，网页端图片是随滚动懒加载的，扩展这边不受影响——走的是 API，帖子正文里图片就是现成的绝对地址（`https://file.cc98.org/v4-upload/...`），一次全拿到，不需要模拟滚动。
+## 图片与预览
 
-## webvpn
+默认关闭图片显示，正文中的图片只显示为 `[图片]`，文档更像普通笔记。执行 `CC98: 切换图片显示` 可开启。
 
-把 `cc98.webvpn.enabled` 打开，API、登录中心、站点地址、以及帖子里的图片地址都会自动改写成 webvpn 形式。
+VS Code 的源码编辑器不会直接渲染 Markdown 图片。开启图片后，再执行 `CC98: 在侧边打开预览` 查看图片。图片地址会跟随 WebVPN 设置自动改写。
 
-前缀是算出来的，不用手填。webvpn 把目标主机名用 AES-128-CFB 加密后放进路径，key 和 iv 都是字面量 `wrdvpnisthebest!`，URL 里那段固定的 `77726476706e69737468656265737421` 正是 iv 的 hex：
+## ZJU WebVPN
 
-```
-https://webvpn.zju.edu.cn/https/<hex(iv)><hex(enc(主机名))>/topic/6583815/2
-                                77726476706e69737468656265737421e7e056d22433310830079bab   ← www.cc98.org
+在校外使用时，先在设置中开启 `cc98.webvpn.enabled`，然后执行 `CC98: 设置 webvpn 凭据`。命令会依次显示两个密码输入框，分别填写浏览器中 `webvpn.zju.edu.cn` 的 Cookie 值：
+
+```text
+wengine_vpn_ticketwebvpn_zju_edu_cn
+route
 ```
 
-这一点很关键：`api.cc98.org`、`openid.cc98.org`、`file.cc98.org` 各自的前缀都不一样，手工配置根本配不过来。单元测试用你给的那个真实 URL 做基准，校验 `www.cc98.org` 能算出同样的值。
+这两个字段缺一不可：ticket 负责认证，`route` 将请求固定到保存该会话的网关节点。只填 ticket 会导致请求时好时坏。可以在浏览器开发者工具的“应用/Application”或“存储/Storage”面板中找到 `webvpn.zju.edu.cn` 的 Cookie；输入框只需要各自的值，粘贴 `名称=值` 也可以。
 
-还需要执行一次 **`CC98: 设置 webvpn 凭据`**，把浏览器里 webvpn.zju.edu.cn 的 Cookie 整行粘进来——扩展没法替你走统一身份认证。凭据存在 SecretStorage，不会写进 `settings.json`。
+启用后，API、登录中心、站点跳转和图片都会自动经由 WebVPN 访问，无需手动计算或填写加密后的地址。网关更新 ticket 或 route 时，扩展会在本次运行中接收更新。
 
-> ⚠️ 我没有 ZJU webvpn 账号，**这条链路只验证到了地址改写这一层**（加密算法对着真实 URL 校验过），Cookie 转发和 webvpn 是否放行 `api.cc98.org` 这两点没能实测。如果不通，执行 `CC98: 连接自检`，日志里会写清楚是哪一步、什么状态码。
+如果无法访问，依次执行：
+
+1. `CC98: 设置 webvpn 凭据`，确认两个 Cookie 都来自当前已登录的 WebVPN 会话。
+2. `CC98: 连接自检`，检查版面、十大、热榜和个人信息。
+3. `CC98: 显示日志`，查看请求状态和具体错误。
+
+WebVPN Cookie 是敏感凭据。不要把它们粘贴到 issue、聊天记录或截图中。
+
+## 常用命令
+
+| 命令 | 用途 |
+| --- | --- |
+| `CC98: 登录` / `CC98: 退出登录` | 管理 CC98 登录状态 |
+| `CC98: 打开热门` | 打开今日热门和本周热门入口 |
+| `CC98: 打开新帖` | 打开按发布时间排序的新帖列表，需要登录 |
+| `CC98: 打开版面列表` | 浏览全部版面 |
+| `CC98: 打开关注` / `打开精选` / `打开收藏` | 打开个人化列表 |
+| `CC98: 跳转到帖子或版面` | 按编号或链接打开内容 |
+| `CC98: 在浏览器中打开` | 用系统浏览器打开当前论坛页面 |
+| `CC98: 收藏 / 取消收藏` | 收藏当前帖子 |
+| `CC98: 切换图片显示` / `在侧边打开预览` | 控制图片与预览 |
+| `CC98: 设置 webvpn 凭据` | 设置 WebVPN ticket 和 route |
+| `CC98: 切换 webvpn` | 开启或关闭 WebVPN，并刷新当前 CC98 文档 |
+| `CC98: 连接自检` / `显示日志` | 诊断网络、认证与 WebVPN 问题 |
+| `CC98: 关闭全部` | 关闭所有 CC98 文档 |
 
 ## 配置
 
+在 VS Code 设置中搜索 `cc98`。常用配置如下：
+
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
-| `cc98.webvpn.enabled` | `false` | 通过 ZJU webvpn 访问，地址前缀自动计算 |
-| `cc98.webvpn.baseUrl` | `https://webvpn.zju.edu.cn` | webvpn 站点地址 |
-| `cc98.apiBaseUrl` | `https://api.cc98.org` | 接口地址。走别的代理时改这里 |
-| `cc98.openIdBaseUrl` | `https://openid.cc98.org` | 登录中心 |
-| `cc98.autoDetectEndpoints` | `true` | 启动时读 `/static/config.json` 校正上面两个地址，失败静默回退 |
-| `cc98.fileNameTemplate.topic` | `notes/note-{topicId}.md` | 标签页文件名。想要可读性改成 `notes/{title}.md` |
-| `cc98.fileNameTemplate.list` | `notes/index-{listId}.md` | 同上，列表页 |
-| `cc98.postActions` | `codelens` | 赞踩入口形式：`codelens` / `hover`（最不显眼）/ `none`（只留快捷键） |
-| `cc98.showImages` | `false` | 关闭时图片渲染成 `[图片]` |
-| `cc98.replyContentType` | `markdown` | 发送回复的正文格式，可切 `ubb` |
-| `cc98.restoreTabsOnStartup` | `false` | 默认在启动时静默关掉上次遗留的标签 |
-| `cc98.listPageSize` / `cc98.postPageSize` | `20` / `10` | 每页条数，上限 20（CC98 接口硬限制） |
+| `cc98.webvpn.enabled` | `false` | 通过 ZJU WebVPN 访问 |
+| `cc98.webvpn.baseUrl` | `https://webvpn.zju.edu.cn` | WebVPN 服务地址 |
+| `cc98.apiBaseUrl` | `https://api.cc98.org` | CC98 API 地址 |
+| `cc98.openIdBaseUrl` | `https://openid.cc98.org` | CC98 登录中心地址 |
+| `cc98.webBaseUrl` | `https://www.cc98.org` | 网页地址，用于浏览器跳转与端点探测 |
+| `cc98.autoDetectEndpoints` | `true` | 启动时自动读取网页配置校正接口地址 |
+| `cc98.requestTimeout` | `15000` | 单次请求超时，单位毫秒 |
+| `cc98.listPageSize` / `cc98.postPageSize` | `20` / `10` | 每页主题数 / 楼层数，最大均为 20 |
+| `cc98.postActions` | `codelens` | `codelens`、`hover` 或 `none` |
+| `cc98.showImages` / `cc98.showSignature` | `false` / `false` | 是否显示图片和签名档 |
+| `cc98.replyContentType` | `markdown` | 回复格式：`markdown` 或 `ubb` |
+| `cc98.notifyAllReplier` | `false` | 回复时默认通知所有回复过的人 |
+| `cc98.restoreTabsOnStartup` | `false` | 是否在下次启动时恢复 CC98 文档标签 |
+| `cc98.fileNameTemplate.topic` / `cc98.fileNameTemplate.list` | 内置模板 | 自定义帖子和列表的标签页文件名 |
 
-## 发布
+## 排错
 
-三条路，按「越往下越省事」排列。
+大部分问题可以从 `CC98: 显示日志` 开始。输出面板会记录扩展版本、请求方法、路径、状态码和错误原因。
 
-### 1. GitHub Releases（推荐，和油猴脚本一个路子）
+| 现象 | 处理方式 |
+| --- | --- |
+| 命令无法执行或刚安装后行为仍是旧版 | 重载 VS Code 窗口，确认已安装最新 VSIX |
+| 关注、收藏、提醒或回复提示未登录 | 执行 `CC98: 登录`；若仍失败，退出后重新登录 |
+| 请求超时 | 检查网络、代理设置和 `cc98.requestTimeout` |
+| WebVPN 返回登录页 | 重新设置 ticket 和 `route`，两项都从当前浏览器会话获取 |
+| 某些内容打开失败 | 执行“连接自检”并查看日志中的状态码；内容也可能已删除或无权限访问 |
+| 图片没有显示 | 开启图片显示后，在侧边 Markdown 预览中查看 |
 
-不需要任何账号审核，改个版本号就能发：
-
-```bash
-npm version patch          # 或 minor / major，会自动打 git tag
-npm run package && npm run vsix
-gh release create v0.1.1 cc98-quiet-reader-0.1.1.vsix --notes-file CHANGELOG.md
-```
-
-用户下载 `.vsix` 后 `code --install-extension` 即可。缺点是没有自动更新。
-
-### 2. VS Code Marketplace
-
-一次性准备：
-
-1. 用 Microsoft 账号登录 <https://dev.azure.com>，建一个组织。
-2. 右上角头像 → **Personal access tokens** → New Token：
-   - Organization 选 **All accessible organizations**（必须，否则发布会 401）
-   - Scopes 选 **Custom defined** → 展开找到 **Marketplace** → 勾 **Manage**
-3. 去 <https://marketplace.visualstudio.com/manage> 用同一账号创建 publisher，ID 必须和 `package.json` 里的 `publisher` 字段一致（当前是 `amiongogo`）。
-
-然后：
+## 开发与发布
 
 ```bash
-npx @vscode/vsce login amiongogo    # 粘贴上面的 PAT，只需一次
-npm run package
-npx @vscode/vsce publish patch      # 自动升版本号 + 打包 + 上传
+npm run typecheck  # TypeScript 类型检查
+npm test           # 单元测试与扩展清单一致性检查
+npm run watch      # 开发时持续构建
+npm run package    # 生产构建
+npm run vsix       # 构建并生成 VSIX
 ```
 
-CI 里用 `VSCE_PAT` 环境变量代替 `login`。
-
-### 3. Open VSX
-
-Cursor、VSCodium、Gitpod 这些用的是 Open VSX 而不是微软的市场，要额外发一次：
-
-```bash
-npx ovsx create-namespace amiongogo -p <open-vsx-token>   # 只需一次
-npx ovsx publish cc98-quiet-reader-0.1.1.vsix -p <open-vsx-token>
-```
-
-Token 在 <https://open-vsx.org/user-settings/tokens> 申请（用 GitHub 账号登录）。
-
-### 发布前检查
-
-- `package.json` 里的 `repository` / `bugs` / `homepage` 现在指向 `github.com/amiongogo/cc98-vscode`，仓库名不一样的话记得改。
-- `npx @vscode/vsce ls` 可以在不打包的情况下预览进包的文件清单，确认 `src/`、`test/`、`node_modules/` 都被 `.vscodeignore` 挡住了。
-- **关于扩展名字**：`displayName` 是中性的 `Markdown Notes Reader`（扩展列表里不显眼），但 `description` 如实写明了是 CC98 阅读器。别把 description 也改成误导性的——市场对「功能描述与实际不符」是有下架风险的，而真正影响低调程度的是编辑器里看到的东西（标签页文件名、侧边栏小节标题、文档内容），那些已经足够中性了。
-- 如果只想自己用，其实不必上市场，第 1 条路完全够。
-
-## 开发
-
-```bash
-npm run typecheck   # tsc --noEmit
-npm test            # 渲染逻辑 + package.json 一致性
-npm run watch       # esbuild watch
-```
-
-`npm test` 里有一组 manifest 检查：命令声明与实现是否对得上、菜单和快捷键有没有引用不存在的命令、视图有没有提供者、有没有命令被 `enablement: "false"` 禁用。最后一条是踩过的坑 —— 那个字段会连带禁掉 `TreeItem.command`，导致整个侧边栏点不动，而 tsc 完全看不见。想从命令面板隐藏命令，用 `menus.commandPalette` 的 `when: false`。
-
-排查运行时问题：命令面板执行 **`CC98: 显示日志`**，输出面板里有每次请求的方法、路径、状态码和错误详情，以及激活时打印的扩展版本 —— 可以直接确认装上的是不是新版本。
-
-用真实数据看渲染效果（只读，不点赞不回复）：
-
-```bash
-CC98_USER=... CC98_PASS=... npm run preview -- <topicId>
-```
-
-### 接口备忘
-
-以下都是对着真实服务验证过的，和网页端 bundle 里的写法略有出入：
-
-- 登录：`POST {openId}/connect/token`，password / refresh_token grant，`scope=cc98-api openid offline_access`
-- 赞踩：`PUT /post/{postId}/like`，body `1`=赞 `2`=踩 **`3`=取消**；提交与当前相同的值会被 403 拒绝。读回来的 `likeState` 里 `0`=从未表态、`3`=表过又取消，两者都算中立
-- 回复：`POST /topic/{topicId}/post`，body `{content, contentType, title:"", parentId?, isAnonymous, notifyAllReplier, clientType:1}`，`contentType` 0=UBB 1=Markdown；**响应体就是新楼层的 postId**
-- 列表接口**不返回 `boardName`**（只有关注和收藏返回），版面名要靠 `/board/all` 自建 id→名字映射
-- `tag1` / `tag2` 是数字 id 不是标签名
-- `/topic/random-recommendation` 返回 `{topic, content}` 包一层，`/topic/random-recent` 是裸的 Topic
-- 楼层 `floor` 从 **1** 开始，楼主看 `isLZ` 字段
-- 版面的 `topicCount` 是主题数、`postCount` 是楼层数，翻页要用前者
-- `/notification/reply` 和 `/at` 不带标题，作者和楼层在 `postBasicInfo` 里；`/notification/system` 的 `title` 只是分类名，正文在 `content`
-- `/post/topic/user?topicid=` 会 404（真实签名还需要 `userId`）
-- **所有分页接口的 `size` 上限都是 20**，超了返回 `400 invalid_from_or_size`；`from` 可以很大（深翻页正常）。`/topic/random-recent` 只认 `size`，多传一个 `from` 也会被拒
-- **今日十大没有独立接口**，`/topic/hot-daily` 返回 400。它在首页数据 `/config/index` 的 `hotTopic` 字段里，固定 10 条，而且字段名和别处不同：作者是 `authorName` / `authorUserId`，时间是 `createTime`，没有 `lastPostTime`
-- `/topic/random-recommendation` 的元素是 `{topic, content}`，`/topic/random-recent` 是裸 Topic —— 同一个「随机」家族两种形状
-- 帖子正文里的图片是绝对地址（`https://file.cc98.org/v4-upload/...`），不存在懒加载占位，取一次就全有了
+生成的文件名为 `cc98-quiet-reader-<version>.vsix`。发布前请先更新 `package.json` 中的版本号，并确认仓库、问题反馈地址与 publisher 配置正确。
 
 ## 致谢
 
-WPS 表格伪装的思路与部分交互设计来自 [NGA 优化摸鱼体验](https://greasyfork.org/zh-CN/scripts/393991-nga)。
+WPS 表格伪装的思路和部分交互设计参考了 [NGA 优化摸鱼体验](https://greasyfork.org/zh-CN/scripts/393991-nga)。
 
 ## License
 
-MIT
+[MIT](LICENSE)

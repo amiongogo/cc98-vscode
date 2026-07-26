@@ -142,6 +142,19 @@ export class DocumentStore implements vscode.TextDocumentContentProvider {
           showBoard: true
         });
       }
+      case 'newTopics': {
+        const from = (route.page - 1) * listSize;
+        const page = await this.client.getNewTopics(from, listSize);
+        return renderTopicList({
+          route,
+          title: '新帖',
+          topics: page.items,
+          page: route.page,
+          hasNext: page.items.length >= listSize,
+          showBoard: true,
+          emptyHint: '<!-- 暂时没有新帖 -->'
+        });
+      }
       case 'followed': {
         const from = (route.page - 1) * listSize;
         const page = await this.client.getFollowedTopics(from, listSize);

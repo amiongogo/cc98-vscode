@@ -13,6 +13,8 @@ import * as crypto from 'node:crypto';
  * 手填根本填不过来。
  */
 const KEY = Buffer.from('wrdvpnisthebest!', 'utf8');
+const WEBVPN_TICKET_COOKIE = 'wengine_vpn_ticketwebvpn_zju_edu_cn';
+const WEBVPN_ROUTE_COOKIE = 'route';
 
 export function encodeHost(host: string): string {
   const cipher = crypto.createCipheriv('aes-128-cfb', KEY, KEY);
@@ -53,11 +55,89 @@ export function toWebvpnUrl(target: string, webvpnBase: string): string {
 let cookie = '';
 
 export function setWebvpnCookie(value: string): void {
-  cookie = (value || '').trim();
+  cookie = normalizeWebvpnCookie(value);
 }
 
 export function webvpnCookie(): string {
   return cookie;
+}
+
+/**
+ * 浏览器 Cookie 面板里的「值」不带 cookie 名；HTTP 的 Cookie 头必须是
+ * `name=value`。完整凭据还必须带上 webvpn 用于负载均衡粘滞的 `route`。
+ */
+export function normalizeWebvpnCookie(value: string): string {
+  const trimmed = (value || '').trim().replace(/^cookie\s*:\s*/i, '');
+  if (!trimmed) {
+    return '';
+  }
+  if (new RegExp(`(?:^|;)\\s*${WEBVPN_TICKET_COOKIE}\\s*=`, 'i').test(trimmed)) {
+    return trimmed;
+  }
+  return `${WEBVPN_TICKET_COOKIE}=${trimmed}`;
+}
+
+/** ticket 和 route 缺一不可：只带 ticket 会被随机分到未登录的网关节点。 */
+export function hasWebvpnRoute(value = cookie): boolean {
+  return new RegExp(`(?:^|;)\\s*${WEBVPN_ROUTE_COOKIE}\\s*=`, 'i').test(value);
+}
+
+/** 将两个 Cookie 面板字段合成为请求头；输入 `name=value` 也会只取值。 */
+export function createWebvpnCookie(ticket: string, route: string): string {
+  const ticketValue = cookieValue(ticket, WEBVPN_TICKET_COOKIE);
+  const routeValue = cookieValue(route, WEBVPN_ROUTE_COOKIE);
+  return ticketValue && routeValue
+    ? `${WEBVPN_TICKET_COOKIE}=${ticketValue}; ${WEBVPN_ROUTE_COOKIE}=${routeValue}`
+    : '';
+}
+
+/**
+ * Node 的 fetch 没有浏览器 Cookie jar。webvpn 若续期 ticket 或切换粘滞节点，
+ * 把响应中的这两个 cookie 合并进内存凭据，后续请求才能保持同一个会话。
+ */
+export function updateWebvpnCookies(headers: Headers): boolean {
+  const values = getSetCookieValues(headers);
+  if (!values.length) {
+    return false;
+  }
+  const current = new Map<string, string>();
+  for (const pair of cookie.split(';')) {
+    const [name, ...rest] = pair.trim().split('=');
+    if (name && rest.length) {
+      current.set(name, `${name}=${rest.join('=')}`);
+    }
+  }
+  let changed = false;
+  for (const value of values) {
+    const pair = value.split(';', 1)[0]?.trim() ?? '';
+    const [name, ...rest] = pair.split('=');
+    if (!rest.length || (name !== WEBVPN_TICKET_COOKIE && name !== WEBVPN_ROUTE_COOKIE)) {
+      continue;
+    }
+    if (current.get(name) !== pair) {
+      current.set(name, pair);
+      changed = true;
+    }
+  }
+  if (changed) {
+    cookie = [...current.values()].join('; ');
+  }
+  return changed;
+}
+
+function getSetCookieValues(headers: Headers): string[] {
+  const getSetCookie = (headers as Headers & { getSetCookie?: () => string[] }).getSetCookie;
+  if (getSetCookie) {
+    return getSetCookie.call(headers);
+  }
+  const value = headers.get('set-cookie');
+  return value ? value.split(/,(?=\s*[^;\s,]+=)/) : [];
+}
+
+function cookieValue(input: string, name: string): string {
+  const value = (input || '').trim().replace(/^cookie\s*:\s*/i, '');
+  const match = new RegExp(`(?:^|;)\\s*${name}\\s*=\\s*([^;]+)`, 'i').exec(value);
+  return (match?.[1] ?? value).trim();
 }
 
 /** 已经是 webvpn 地址就别再包一层。 */

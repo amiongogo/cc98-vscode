@@ -6,6 +6,7 @@ export type Route =
   | { kind: 'board'; boardId: number; page: number }
   | { kind: 'topic'; topicId: number; page: number; anchorPostId?: number }
   | { kind: 'hot'; span: HotSpan }
+  | { kind: 'newTopics'; page: number }
   | { kind: 'followed'; page: number }
   | { kind: 'recommended' }
   | { kind: 'favorites'; page: number }
@@ -29,6 +30,8 @@ export function routeKey(route: Route): string {
       return `topic:${route.topicId}:${route.page}`;
     case 'hot':
       return `hot:${route.span}`;
+    case 'newTopics':
+      return `new:${route.page}`;
     case 'followed':
       return `followed:${route.page}`;
     case 'recommended':
@@ -51,6 +54,8 @@ export function routeListId(route: Route): string {
       return `t${route.topicId}`;
     case 'hot':
       return `hot-${route.span}`;
+    case 'newTopics':
+      return 'new-topics';
     case 'followed':
       return 'followed';
     case 'recommended':
@@ -94,6 +99,8 @@ export function routeFallbackTitle(route: Route): string {
       return `帖子 ${route.topicId}`;
     case 'hot':
       return hotTitle(route.span);
+    case 'newTopics':
+      return '新帖';
     case 'followed':
       return '关注';
     case 'recommended':
@@ -117,6 +124,8 @@ export function withPage(route: Route, page: number): Route {
       return { ...route, page: next };
     case 'topic':
       return { kind: 'topic', topicId: route.topicId, page: next };
+    case 'newTopics':
+      return { ...route, page: next };
     case 'followed':
       return { ...route, page: next };
     case 'favorites':
@@ -129,7 +138,7 @@ export function withPage(route: Route, page: number): Route {
 }
 
 export function supportsPaging(route: Route): boolean {
-  return route.kind === 'board' || route.kind === 'topic' || route.kind === 'followed' || route.kind === 'favorites' || route.kind === 'notifications';
+  return route.kind === 'board' || route.kind === 'topic' || route.kind === 'newTopics' || route.kind === 'followed' || route.kind === 'favorites' || route.kind === 'notifications';
 }
 
 function num(value: string | undefined, fallback: number): number {
@@ -154,6 +163,7 @@ export function encodeRoute(route: Route): string {
       params.set('s', route.span);
       break;
     case 'followed':
+    case 'newTopics':
     case 'favorites':
       params.set('p', String(route.page));
       break;
@@ -186,6 +196,8 @@ export function decodeRoute(query: string): Route | undefined {
       const span = params.get('s') as HotSpan | null;
       return span && HOT_SPANS.includes(span) ? { kind: 'hot', span } : undefined;
     }
+    case 'newTopics':
+      return { kind: 'newTopics', page };
     case 'followed':
       return { kind: 'followed', page };
     case 'recommended':
@@ -236,7 +248,10 @@ export function parseWebPath(input: string): Route | undefined {
   if (hot) {
     return { kind: 'hot', span: hot[1].toLowerCase() as HotSpan };
   }
-  if (/^\/(focus|newtopics)/i.test(path)) {
+  if (/^\/newtopics/i.test(path)) {
+    return { kind: 'newTopics', page: 1 };
+  }
+  if (/^\/focus/i.test(path)) {
     return { kind: 'followed', page: 1 };
   }
   if (/^\/recommendedtopics/i.test(path)) {
@@ -292,6 +307,8 @@ export function routeToWebPath(route: Route): string {
       return `/topic/${route.topicId}/${route.page}`;
     case 'hot':
       return route.span === 'daily' ? '/' : `/topic/hot-${route.span}`;
+    case 'newTopics':
+      return '/newTopics';
     case 'followed':
       return '/focus';
     case 'recommended':
