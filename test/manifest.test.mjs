@@ -10,6 +10,10 @@ const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const source = fs.readFileSync(path.join(root, 'src', 'extension.ts'), 'utf8');
 
+// 构建真正的扩展产物，下面据此校验「装进 vsix 的到底是不是这份源码」。
+const { extensionBundle } = await import('./build.mjs');
+const bundle = fs.readFileSync(extensionBundle, 'utf8');
+
 const declared = new Set(manifest.contributes.commands.map(item => item.command));
 const registered = new Set([...source.matchAll(/register\('([\w.]+)'/g)].map(match => match[1]));
 const viewIds = new Set(Object.values(manifest.contributes.views).flat().map(view => view.id));
@@ -22,6 +26,18 @@ test('声明的命令都有实现', () => {
 test('实现的命令都已声明', () => {
   const missing = [...registered].filter(id => !declared.has(id));
   assert.deepEqual(missing, [], `extension.ts 注册了但 package.json 没声明：${missing.join(', ')}`);
+});
+
+test('构建产物里包含每一个声明的命令', () => {
+  // `vsce package` 不会自己构建，曾经把好几个版本之前的 dist/extension.js
+  // 打进 vsix：命令面板从新 manifest 读到条目，执行却报 command not found。
+  const missing = [...declared].filter(id => !bundle.includes(id));
+  assert.deepEqual(missing, [], `产物里找不到这些命令，dist 可能是旧的：${missing.join(', ')}`);
+});
+
+test('构建产物里没有已删除的命令残留', () => {
+  const stale = ['cc98.history.refresh', 'cc98.history.clear'].filter(id => bundle.includes(id));
+  assert.deepEqual(stale, [], `产物里还有已删除的命令，说明它是旧的：${stale.join(', ')}`);
 });
 
 test('命令标题不重复 category 前缀', () => {

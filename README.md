@@ -54,9 +54,10 @@ npm install
 ### 打包成 .vsix 自用
 
 ```bash
-npm run package   # typecheck + 生产构建
-npm run vsix      # 产出 cc98-quiet-reader-<version>.vsix
+npm run vsix      # 构建 + 产出 cc98-quiet-reader-<version>.vsix
 ```
+
+> `vsce package` 自己**不做构建**，只会打包磁盘上现存的 `dist/extension.js`。所以 `vsix` 脚本里显式先跑构建，`package.json` 里也挂了 `vscode:prepublish`。别直接调 `npx vsce package` —— 那样很可能把上一次的产物打进去，而 `tsc --noEmit` 和单元测试都发现不了（前者不产出文件，后者跑的是另一份 bundle）。`npm test` 里有一条检查专门盯这个。
 
 装法二选一：
 

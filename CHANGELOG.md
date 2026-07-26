@@ -1,5 +1,11 @@
 # 更新日志
 
+## 0.1.4 — 2026-07-27
+
+- **修复：打进 vsix 的一直是几个版本之前的代码。** `vsce package` 自己不做构建，而 `package.json` 里没有 `vscode:prepublish` 钩子，于是它把磁盘上现存的 `dist/extension.js` 原样打包。0.1.1 到 0.1.3 的三轮验证都是 `tsc --noEmit`（只查类型不产出）加单元测试（跑的是另一份 bundle），三道检查全绿，装进 VSCode 的却是旧产物 —— 0.1.1 之后的所有改动都没真正生效。
+  - 加上 `vscode:prepublish`，`vsix` 脚本也显式先构建。
+  - `npm test` 现在会构建真正的扩展产物，并校验每个声明的命令都在里面、已删除的命令不在里面。这条检查能直接抓到产物过期。
+
 ## 0.1.3 — 2026-07-27
 
 - **修复：新命令报 `command not found`。** 0.1.2 在 `activate()` 最开头加了一句没加保护的 `await context.secrets.get(...)` 读 webvpn 凭据。这个 await 一旦 reject（比如系统钥匙串不可用），`activate` 直接抛出、**所有命令都不会注册**，而命令面板照样从 manifest 里读到条目 —— 于是每个命令都是「存在但找不到」。现在 `activate` 改成同步函数，命令注册全部前置，异步初始化挪进 `bootstrap()` 且逐步吞异常；`Auth` 里读 SecretStorage 的地方也都加了护栏。
